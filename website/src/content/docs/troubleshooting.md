@@ -55,6 +55,21 @@ On MikroORM v6 and on v7 before 7.1.5, a property that two or more subclasses ea
 
 This comes from MikroORM's metadata and cannot be told apart from a property the root really declares. Upgrading to MikroORM v7.1.5 or later fixes it. See [Single table inheritance](/mikro-orm-markdown/guides/sti/#known-limitation-on-older-mikroorm-versions).
 
+## The ERD shows a syntax error instead of the diagram
+
+The tool that draws the diagram uses a Mermaid older than 11.16. Mermaid accepts a comma, a dot, and a backtick-wrapped type in a column type from 11.16 on, and the ERD writes a type such as `geometry(Point,4326)`, `my_schema.my_enum`, or `Map<string, number>` with them. An older Mermaid stops at the first such type with a parse error that names `ATTRIBUTE_WORD`:
+
+```text
+Expecting 'ATTRIBUTE_WORD', got ','
+```
+
+The character after `got` is `,`, `.`, or a backtick. A type that renders as a generic word, such as `string` or `integer`, is never written this way.
+
+- Update the tool to a version that uses Mermaid 11.16 or later. To see which Mermaid a tool uses, give it a diagram whose only line is `info`; it draws the version number.
+- If the tool cannot be updated, use `mikro-orm-markdown@2.2.1`. It is the last version that wrote these types with letters, digits, and underscores only, which an older Mermaid also reads.
+
+See [Column types](/mikro-orm-markdown/guides/column-types/#types-written-as-declared-in-the-erd).
+
 ## Config file requirements
 
 The config file must have a **default export** of a plain configuration object — see [CLI Options](/mikro-orm-markdown/reference/cli/#config-file-requirements). If you need to resolve the config asynchronously, use the [programmatic API](/mikro-orm-markdown/reference/api/).

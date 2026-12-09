@@ -55,6 +55,21 @@ MikroORM v6와 7.1.5보다 낮은 v7에서는, 둘 이상의 서브클래스가 
 
 MikroORM의 메타데이터에서 비롯된 문제이며, 루트가 실제로 선언한 프로퍼티와 구분할 수 없습니다. MikroORM v7.1.5 이상으로 올리면 해결됩니다. [Single Table Inheritance (STI)](/mikro-orm-markdown/ko/guides/sti/#이전-mikroorm-버전에서의-제한)를 참고하세요.
 
+## ERD 자리에 다이어그램 대신 구문 오류가 표시되는 경우
+
+다이어그램을 그리는 도구가 11.16보다 오래된 Mermaid를 쓰는 경우입니다. Mermaid는 11.16부터 컬럼 타입의 쉼표와 점, 그리고 백틱으로 감싼 타입을 받습니다. ERD는 `geometry(Point,4326)`, `my_schema.my_enum`, `Map<string, number>` 같은 타입을 이 표기로 씁니다. 그보다 오래된 Mermaid는 이런 타입을 처음 만나는 곳에서 멈추고, `ATTRIBUTE_WORD`가 들어간 구문 오류를 냅니다:
+
+```text
+Expecting 'ATTRIBUTE_WORD', got ','
+```
+
+`got` 뒤의 글자는 `,`나 `.`, 또는 백틱입니다. `string`, `integer` 같은 일반 단어로 표시되는 타입은 이 표기로 쓰이지 않습니다.
+
+- 도구를 Mermaid 11.16 이상을 쓰는 버전으로 올리세요. 도구가 쓰는 Mermaid 버전은 `info` 한 줄만 적은 다이어그램을 그려 보면 알 수 있습니다. 버전 번호가 그려집니다.
+- 도구를 올릴 수 없다면 `mikro-orm-markdown@2.2.1`을 사용하세요. 이런 타입을 영문, 숫자, 밑줄로만 쓴 마지막 버전이며, 오래된 Mermaid도 읽습니다.
+
+[컬럼 타입](/mikro-orm-markdown/ko/guides/column-types/#선언한-그대로-표시되는-타입과-erd)을 참고하세요.
+
 ## Config 파일 요구사항
 
 config 파일은 일반 설정 객체를 **default export** 해야 합니다 — [CLI 옵션](/mikro-orm-markdown/ko/reference/cli/#config-파일-요구사항)을 참고하세요. config를 비동기적으로 만들어야 한다면 [프로그래밍 API](/mikro-orm-markdown/ko/reference/api/)를 사용하세요.
