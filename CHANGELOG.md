@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 * show column types as declared in the Mermaid ERD ([#193](https://github.com/iamkanguk97/mikro-orm-markdown/issues/193)) ([5a2d1b9](https://github.com/iamkanguk97/mikro-orm-markdown/commit/5a2d1b9974ec8232fb265e6018cf82fbcc96a82e))
 
+  A type that contains a comma or a dot, or that the ERD wraps in backticks (for example `geometry(Point,4326)` or `Map<string, number>`), needs Mermaid 11.16 or later. A tool with an older Mermaid shows a syntax error instead of the diagram — see [Troubleshooting](https://iamkanguk97.github.io/mikro-orm-markdown/troubleshooting/#the-erd-shows-a-syntax-error-instead-of-the-diagram).
+
 ## [2.2.1](https://github.com/iamkanguk97/mikro-orm-markdown/compare/v2.2.0...v2.2.1) (2026-11-17)
 
 
