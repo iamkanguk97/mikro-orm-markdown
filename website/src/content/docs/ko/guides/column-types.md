@@ -23,9 +23,30 @@ description: 컬럼 타입을 정해진 일반 단어로 표시하는 방식을 
 
 - 이름은 대소문자를 구분하지 않고 비교하며, 길이와 정밀도는 무시합니다. `VARCHAR(255)`는 `string`으로, `numeric(10,2)`는 `decimal`로 표시됩니다.
 - 대소문자를 구분하는 경우는 `Date` 하나입니다. JavaScript의 `Date` 프로퍼티는 날짜와 시간을 함께 담으므로 `datetime`으로 표시되고, SQL 타입 `date`는 `date`로 표시됩니다.
-- 단어는 DB 컬럼 타입(`columnType`)이 아니라 엔티티 타입(`type`)에서 정해집니다. `columnType: 'real'`로 float 컬럼을 지정한 `number` 프로퍼티도 `integer`로 표시됩니다.
+- 단어는 DB 컬럼 타입(`columnType`)이 아니라 엔티티 타입(`type`)에서 정해집니다. `columnType: 'real'`로 float 컬럼을 지정한 `number` 프로퍼티도 `integer`로 표시됩니다. 컬럼 표에는 DB 컬럼 타입도 함께 표시됩니다. [DB 컬럼 타입](#db-컬럼-타입)을 참고하세요.
 - 일반 단어가 없는 타입은 선언한 그대로 표시됩니다. `interval`, `geometry`, `tsvector`, `string[]`, 그리고 `PointType` 같은 커스텀 타입이 해당합니다.
 
+## DB 컬럼 타입
+단어만으로는 DB에 실제로 저장되는 타입을 알 수 없습니다. `@Property({ columnType: 'citext' })`와 `varchar(255)`는 모두 `string`으로 표시됩니다. 그래서 컬럼 표에는 설정된 드라이버의 DB 컬럼 타입이 괄호로 덧붙습니다. MikroORM이 discovery 중에 계산한 값이므로 DB 연결이 필요하지 않습니다.
+| 컬럼 | Type (PostgreSQL) |
+|---|---|
+| name | `string (varchar(255))` |
+| email | `string (citext)` |
+| id | `integer (serial)` |
+| price | `decimal (numeric(10,2))` |
+| meta | `json (jsonb)` |
+| created_at | `datetime (timestamptz)` |
+- 단어는 모든 드라이버에서 같고, 괄호 안의 부분만 드라이버에 따라 달라집니다.
+- DB 타입이 단어와 같으면(대소문자 무시) 괄호는 생략됩니다. MySQL의 `datetime`은 `datetime`으로 표시됩니다.
+- 외래 키 컬럼에는 참조 대상 엔티티가 아니라 FK 프로퍼티 자체의 타입이 표시됩니다. `serial` 기본 키를 참조하는 컬럼은 `int`로 저장됩니다.
+### ERD에 DB 타입 표시
+ERD에는 기본적으로 일반 단어가 표시됩니다. 대신 DB 컬럼 타입을 그리려면 `erdColumnType: 'db'`(CLI: `--erd-column-type db`)를 설정하세요. ERD에는 두 타입이 함께 표시되지 않고 하나만 표시되며, 컬럼 표에는 영향이 없습니다.
+```bash
+mikro-orm-markdown --config ./mikro-orm.config.ts --erd-column-type db
+```
+옵션을 지정하지 않으면 출력은 바뀌지 않습니다. `db` 모드에서는 ERD가 드라이버를 따릅니다. 같은 문자열 컬럼이 PostgreSQL과 MySQL에서는 `varchar(255)`, SQLite에서는 `text`로 표시됩니다.
+MySQL과 MariaDB의 enum은 따옴표 없이 표시됩니다. `enum('active','banned')`는 `enum(active,banned)`가 됩니다. DB 타입이 없는 컬럼은 일반 단어를 그대로 유지합니다.
+`varchar(255)`, `timestamptz`, `text[]`는 확인한 모든 Mermaid 버전(10.9까지)에서 그려집니다. 쉼표(`numeric(10,2)`, `enum(a,b)`)나 공백(`double precision`)이 있는 타입은 [아래](#선언한-그대로-표시되는-타입과-erd) 설명처럼 Mermaid 11.16 이상이 필요합니다.
 ## 선언한 그대로 표시되는 타입과 ERD
 
 ERD는 이런 타입을 컬럼 표와 같은 글자로 그립니다. Mermaid 원본에서만 두 가지가 다릅니다.

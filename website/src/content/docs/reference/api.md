@@ -29,6 +29,7 @@ await writeFile('./ERD.md', markdown, 'utf-8');
 | `src` | Original TypeScript entity source paths/globs. Only needed when `orm.entities` discovers compiled JavaScript. |
 | `onWarn` | Callback for non-fatal warnings, such as compiled JavaScript JSDoc loss. Always receives a plain message string. Handlers that declare a second parameter also receive a structured `{ title, detail, impact, fix }` object for long guidance warnings; variadic loggers passed directly (e.g. `console.warn`) keep receiving just the string. |
 | `mermaid` | Optional Mermaid rendering options. See [Mermaid rendering options](/mikro-orm-markdown/guides/mermaid-options/). |
+| `erdColumnType` | `'generic'` (default) or `'db'`. Chooses the type the ERD shows. See [Column types](/mikro-orm-markdown/guides/column-types/#db-column-types). |
 | `excludeColumns` | DB column names to omit from every entity, e.g. `['created_at', 'updated_at']`. See [Excluding columns](/mikro-orm-markdown/guides/exclude-columns/). |
 
 ## Asynchronous configs

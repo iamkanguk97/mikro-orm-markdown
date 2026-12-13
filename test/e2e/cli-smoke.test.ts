@@ -106,6 +106,36 @@ describe('CLI smoke (built bin)', () => {
     expect(result.stderr).toContain('Allowed choices are dagre, elk, elk.stress');
   });
 
+  it('shows DB column types in the ERD with --erd-column-type db and keeps the generic words by default', () => {
+    const dir = makeTempDir('cli-smoke-');
+    const defaultOut = path.join(dir, 'default.md');
+    const genericOut = path.join(dir, 'generic.md');
+    const dbOut = path.join(dir, 'db.md');
+    for (const [out, flags] of [
+      [defaultOut, []],
+      [genericOut, ['--erd-column-type', 'generic']],
+      [dbOut, ['--erd-column-type', 'db']],
+    ] as const) {
+      execFileSync('node', [cliPath, '-c', exampleConfig, '-o', out, ...flags], { cwd: REPO_ROOT, stdio: 'ignore' });
+    }
+    const erdFence = (file: string): string => fs.readFileSync(file, 'utf-8').match(/```mermaid[\s\S]*?```/)?.[0] ?? '';
+
+    expect(erdFence(genericOut)).toBe(erdFence(defaultOut));
+    expect(erdFence(dbOut)).not.toBe(erdFence(defaultOut));
+    expect(erdFence(defaultOut)).toMatch(/^\s+string \w+/m);
+    // The example config uses SQLite, where a string column is `text`.
+    expect(erdFence(dbOut)).toMatch(/^\s+text \w+/m);
+  });
+  it('rejects an unknown --erd-column-type through Commander validation', () => {
+    const result = spawnSync('node', [cliPath, '-c', exampleConfig, '--erd-column-type', 'both'], {
+      cwd: REPO_ROOT,
+      encoding: 'utf-8',
+    });
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("error: option '--erd-column-type <type>' argument 'both' is invalid");
+    expect(result.stderr).toContain('Allowed choices are generic, db');
+  });
   it('explains how to fix a .js config that imports a TypeScript entity file', () => {
     const dir = makeTempDir('cli-smoke-');
     fs.writeFileSync(path.join(dir, 'package.json'), '{ "type": "module" }\n');

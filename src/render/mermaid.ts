@@ -14,6 +14,9 @@ export interface MermaidRenderOptions {
   theme?: MermaidTheme;
 }
 
+/** Which column type the ERD shows: the generic word, or the DB column type from the configured driver. */
+export const ERD_COLUMN_TYPES = ['generic', 'db'] as const;
+export type ErdColumnType = (typeof ERD_COLUMN_TYPES)[number];
 /**
  * The inputs that map to each generic type word: the type names MikroORM stores
  * in `prop.type` after discovery (TypeScript names like `number`, its own
@@ -146,11 +149,36 @@ export function normalizeType(type: string): string {
 }
 
 /**
+ * The column's type as the Markdown table shows it: the generic word, followed
+ * by the DB column type in parentheses (`string (varchar(255))`). The
+ * parentheses are left out when the DB type is the generic word itself
+ * (case-insensitive), as with MySQL `datetime`, or when the column has none.
+ */
+export function describeColumnType(col: ColumnModel): string {
+  const generic = normalizeType(col.type);
+  if (col.dbType === undefined || col.dbType.toLowerCase() === generic.toLowerCase()) {
+    return generic;
+  }
+  return `${generic} (${col.dbType})`;
+}
+/**
+ * Writes a DB column type for the ERD's type slot. MySQL and MariaDB declare
+ * an enum or set as `enum('a','b')`; the quotes are dropped so it reads
+ * `enum(a,b)`. Other types are unchanged.
+ */
+export function toErdDbType(dbType: string): string {
+  return /^(?:enum|set)\s*\(/i.test(dbType) ? dbType.replace(/'/g, '') : dbType;
+}
+/**
  * Renders a DiagramModel as a Mermaid erDiagram block string.
  * The returned string is ready to embed in a markdown code fence.
  * When `mermaid` options are provided, a YAML frontmatter block is prepended.
  */
-export function renderErDiagram(model: DiagramModel, mermaid?: MermaidRenderOptions): string {
+export function renderErDiagram(
+  model: DiagramModel,
+  mermaid?: MermaidRenderOptions,
+  erdColumnType: ErdColumnType = 'generic'
+): string {
   const lines: string[] = [];
   const entityIdentifiers = createMermaidIdentifierRegistry([
     ...model.entities.map((entity) => entity.className),
@@ -177,7 +205,7 @@ export function renderErDiagram(model: DiagramModel, mermaid?: MermaidRenderOpti
 
     lines.push(`  ${entityIdentifier}${entityAlias} {`);
     for (const col of entity.columns) {
-      lines.push(`    ${renderColumnLine(col, attributeIdentifiers(col.fieldName))}`);
+      lines.push(`    ${renderColumnLine(col, attributeIdentifiers(col.fieldName), erdColumnType)}`);
     }
     lines.push('  }');
   }
@@ -230,7 +258,7 @@ function createMermaidIdentifierRegistry(values: Iterable<string>): (value: stri
   return (value: string): string => identifiers.get(value) ?? toMermaidIdentifier(value);
 }
 
-function renderColumnLine(col: ColumnModel, fieldIdentifier: string): string {
+function renderColumnLine(col: ColumnModel, fieldIdentifier: string, erdColumnType: ErdColumnType): string {
   // Priority: PK > UK (FK qualifier omitted — relationship lines already convey FK relationships)
   let qualifier = '';
   if (col.isPrimary) {
@@ -257,5 +285,7 @@ function renderColumnLine(col: ColumnModel, fieldIdentifier: string): string {
   }
 
   const commentStr = comment !== undefined ? ` "${escapeMermaidQuotedText(comment)}"` : '';
-  return `${toMermaidAttributeType(normalizeType(col.type))} ${fieldIdentifier}${qualifier}${commentStr}`;
+  // A column without a DB type keeps the generic word in 'db' mode.
+  const type = erdColumnType === 'db' && col.dbType !== undefined ? toErdDbType(col.dbType) : normalizeType(col.type);
+  return `${toMermaidAttributeType(type)} ${fieldIdentifier}${qualifier}${commentStr}`;
 }
