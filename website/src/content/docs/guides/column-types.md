@@ -39,6 +39,7 @@ The word hides what the database stores: `@Property({ columnType: 'citext' })` a
 - The word is the same on every driver; only the part in parentheses follows the driver.
 - The parentheses are left out when the DB type is the word itself, ignoring case: MySQL `datetime` stays `datetime`.
 - A foreign key column shows the type of the FK property itself, not the referenced entity's. A `serial` primary key is stored in a referencing column as `int`.
+- A `@Formula` column has no physical column, so it shows only the generic word.
 ### Showing the DB type in the ERD
 The ERD shows the generic word by default. To draw the DB column type there instead, set `erdColumnType: 'db'` (CLI: `--erd-column-type db`). The ERD shows one type, never both, and the column table is not affected.
 ```bash

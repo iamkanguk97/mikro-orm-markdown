@@ -704,6 +704,32 @@ describe('generateMarkdown', () => {
       expect(readErdColumnTypes(await postgres('generic'), 'DbTypeBook').author_id).toBe('integer');
     });
 
+    it('shows only the generic word for a @Formula column, which has no physical column', async () => {
+      const entities = (): EntitySchema[] => [
+        new EntitySchema({
+          name: 'DbTypeFormula',
+          properties: {
+            id: { type: 'number', primary: true },
+            name: { type: 'string' },
+            nameLength: { type: 'integer', formula: 'LENGTH(name)' },
+          },
+        }),
+      ];
+      const orm = (): Options => ({
+        driver: PostgreSqlDriver,
+        dbName: 'mikro_orm_markdown_test',
+        entities: entities(),
+      });
+      const [tableMd, erdMd] = await Promise.all([
+        generateMarkdown({ orm: orm(), onWarn: () => {} }),
+        generateMarkdown({ orm: orm(), erdColumnType: 'db', onWarn: () => {} }),
+      ]);
+
+      expect(readTableColumnTypes(tableMd, 'DbTypeFormula').name_length).toBe('integer');
+      expect(readTableColumnTypes(tableMd, 'DbTypeFormula').name).toBe('string (varchar(255))');
+      expect(readErdColumnTypes(erdMd, 'DbTypeFormula').name_length).toBe('integer');
+    });
+
     it('writes a MySQL enum without quotes in the ERD and as declared in the table', async () => {
       const md = await generateMarkdown({
         orm: { driver: MySqlDriver, dbName: 'mikro_orm_markdown_test', entities: makeForeignKeySchemas() },

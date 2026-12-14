@@ -267,7 +267,9 @@ function buildScalarColumns(prop: EntityProperty, owningMeta: EntityMetadata): C
       // it verbatim. Guard against a missing type so downstream string
       // handling never sees undefined (matches the FK path's defaulting).
       type: prop.type ?? 'unknown',
-      ...dbTypeAt(prop, 0),
+      // MikroORM fills columnTypes for @Formula properties too (`int` on
+      // PostgreSQL), but they have no physical column, so they get no DB type.
+      ...(formulaExpr === undefined && dbTypeAt(prop, 0)),
       isPrimary: prop.primary === true,
       isForeignKey: false,
       isUnique: isPropertyColumnUnique(prop),

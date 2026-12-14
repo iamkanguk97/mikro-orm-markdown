@@ -2181,6 +2181,15 @@ describe('buildDiagramModel — DB column type', () => {
           kind: ReferenceKind.MANY_TO_ONE,
           columnTypes: ['int'],
         },
+        title_length: {
+          name: 'title_length',
+          fieldNames: ['title_length'],
+          type: 'integer',
+          kind: ReferenceKind.SCALAR,
+          persist: false,
+          formula: () => 'LEN(title)',
+          columnTypes: ['int'],
+        },
         meta: {
           name: 'meta',
           fieldNames: ['meta'],
@@ -2201,8 +2210,11 @@ describe('buildDiagramModel — DB column type', () => {
       bare: undefined,
       blank: undefined,
       author_id: 'int',
+      title_length: undefined,
       meta: 'jsonb',
     });
     expect(columns.find((column) => column.fieldName === 'bare')).not.toHaveProperty('dbType');
+    // A @Formula column has no physical column, so the `int` MikroORM fills in is dropped.
+    expect(columns.find((column) => column.fieldName === 'title_length')).not.toHaveProperty('dbType');
   });
 });
