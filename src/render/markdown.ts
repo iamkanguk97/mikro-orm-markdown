@@ -9,14 +9,18 @@ import {
   renderMarkdownInlineCode,
   toMarkdownAnchor,
 } from './escape.js';
-import { type MermaidRenderOptions, normalizeType, renderErDiagram } from './mermaid.js';
+import { describeColumnType, type ErdColumnType, type MermaidRenderOptions, renderErDiagram } from './mermaid.js';
 
 /**
  * Renders a DocumentModel as a markdown string.
  * Each namespace group becomes a level-2 section with a Mermaid ERD block
  * followed by per-entity column tables.
  */
-export function renderMarkdown(docModel: DocumentModel, mermaid?: MermaidRenderOptions): string {
+export function renderMarkdown(
+  docModel: DocumentModel,
+  mermaid?: MermaidRenderOptions,
+  erdColumnType?: ErdColumnType
+): string {
   const sections: string[] = [`# ${escapeMarkdownInline(docModel.title)}`];
 
   if (docModel.description) {
@@ -29,7 +33,7 @@ export function renderMarkdown(docModel: DocumentModel, mermaid?: MermaidRenderO
   }
 
   for (const group of docModel.groups) {
-    sections.push(renderGroupSection(group, mermaid));
+    sections.push(renderGroupSection(group, mermaid, erdColumnType));
   }
 
   return sections.join('\n\n');
@@ -89,7 +93,11 @@ function resolveHeadingAnchor(value: string, seenAnchors: Map<string, number>): 
   return anchor;
 }
 
-function renderGroupSection(group: NamespaceGroup, mermaid?: MermaidRenderOptions): string {
+function renderGroupSection(
+  group: NamespaceGroup,
+  mermaid?: MermaidRenderOptions,
+  erdColumnType?: ErdColumnType
+): string {
   const parts: string[] = [`## ${escapeMarkdownInline(group.name)}`];
 
   if (group.erdEntities.length > 0) {
@@ -97,7 +105,7 @@ function renderGroupSection(group: NamespaceGroup, mermaid?: MermaidRenderOption
       entities: group.erdEntities.map((e) => e.model),
       relations: group.erdRelations,
     };
-    parts.push('```mermaid\n' + renderErDiagram(diagramModel, mermaid) + '\n```');
+    parts.push('```mermaid\n' + renderErDiagram(diagramModel, mermaid, erdColumnType) + '\n```');
   }
 
   for (const entity of group.textEntities) {
@@ -161,7 +169,7 @@ function renderColumnTable(entity: EnrichedEntity): string {
     // Surface @Enum allowed values; the table cell escapes backticks, so plain text.
     const enumDesc = col.enumItems !== undefined ? `One of: ${col.enumItems.join(', ')}` : '';
     const desc = [docDesc, enumDesc].filter((part) => part !== '').join('\n');
-    return `| ${escapeMarkdownTableCell(col.fieldName)} | ${escapeMarkdownTableCell(normalizeType(col.type))} | ${escapeMarkdownTableCell(key)} | ${nullable} | ${escapeMarkdownTableCell(desc)} |`;
+    return `| ${escapeMarkdownTableCell(col.fieldName)} | ${escapeMarkdownTableCell(describeColumnType(col))} | ${escapeMarkdownTableCell(key)} | ${nullable} | ${escapeMarkdownTableCell(desc)} |`;
   });
   return [header, sep, ...rows].join('\n');
 }

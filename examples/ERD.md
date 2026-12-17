@@ -45,8 +45,8 @@ erDiagram
 | Column | Type | Key | Nullable | Description |
 |--------|------|-----|----------|-------------|
 | id | integer | PK |  |  |
-| name | string |  |  | Display name. |
-| type | string | discriminator |  | One of: dog, cat |
+| name | string (text) |  |  | Display name. |
+| type | string (text) | discriminator |  | One of: dog, cat |
 
 **Constraints:**
 
@@ -64,9 +64,9 @@ erDiagram
 | Column | Type | Key | Nullable | Description |
 |--------|------|-----|----------|-------------|
 | id | integer | PK |  |  |
-| name | string |  |  | Display name. |
-| type | string |  |  | One of: dog, cat |
-| breed | string |  | Y | Breed, if known. |
+| name | string (text) |  |  | Display name. |
+| type | string (text) |  |  | One of: dog, cat |
+| breed | string (text) |  | Y | Breed, if known. |
 
 **Constraints:**
 
@@ -84,9 +84,9 @@ erDiagram
 | Column | Type | Key | Nullable | Description |
 |--------|------|-----|----------|-------------|
 | id | integer | PK |  |  |
-| name | string |  |  | Display name. |
-| type | string |  |  | One of: dog, cat |
-| indoor | boolean |  | Y | Whether the cat is kept indoors. |
+| name | string (text) |  |  | Display name. |
+| type | string (text) |  |  | One of: dog, cat |
+| indoor | boolean (integer) |  | Y | Whether the cat is kept indoors. |
 
 **Constraints:**
 
@@ -144,8 +144,8 @@ erDiagram
 | Column | Type | Key | Nullable | Description |
 |--------|------|-----|----------|-------------|
 | id | integer | PK |  | Surrogate primary key. |
-| username | string | UK |  | Unique login handle. |
-| email | string | UK |  | Contact email (unique). |
+| username | string (text) | UK |  | Unique login handle. |
+| email | string (text) | UK |  | Contact email (unique). |
 | created_at | datetime |  |  | When the account was created. |
 | profile_id | integer | FK (profile), UK | Y | Optional one-to-one profile; this side owns the foreign key. |
 
@@ -158,7 +158,7 @@ erDiagram
 | Column | Type | Key | Nullable | Description |
 |--------|------|-----|----------|-------------|
 | id | integer | PK |  |  |
-| label | string | UK |  | Unique, human-readable tag name. |
+| label | string (text) | UK |  | Unique, human-readable tag name. |
 
 ### Profile
 
@@ -169,8 +169,8 @@ erDiagram
 | Column | Type | Key | Nullable | Description |
 |--------|------|-----|----------|-------------|
 | id | integer | PK |  |  |
-| bio | string |  | Y | Free-form biography. |
-| avatar_url | string |  | Y | URL of the avatar image. |
+| bio | string (text) |  | Y | Free-form biography. |
+| avatar_url | string (text) |  | Y | URL of the avatar image. |
 
 ### Post
 
@@ -181,9 +181,9 @@ erDiagram
 | Column | Type | Key | Nullable | Description |
 |--------|------|-----|----------|-------------|
 | id | integer | PK |  |  |
-| title | string |  |  | Headline shown in listings. |
-| status | string |  |  | One of: draft, published, archived |
-| body | string |  | Y | Full article body. |
+| title | string (text) |  |  | Headline shown in listings. |
+| status | string (text) |  |  | One of: draft, published, archived |
+| body | string (text) |  | Y | Full article body. |
 | author_id | integer | FK (author) |  | Author of the post (required — non-null relation). |
 | body_length | integer |  | Y | Character length of the body, computed in SQL at query time (no physical column). |
 
@@ -204,7 +204,7 @@ erDiagram
 | Column | Type | Key | Nullable | Description |
 |--------|------|-----|----------|-------------|
 | id | integer | PK |  |  |
-| content | string |  |  | The comment text. |
+| content | string (text) |  |  | The comment text. |
 | post_id | integer | FK (post) |  | The post being commented on (required). |
 | author_id | integer | FK (author) | Y | The commenting user, or null for anonymous guests (nullable relation). |
 | parent_id | integer | FK (parent) | Y | Parent comment when this is a threaded reply (self-reference). |
@@ -236,8 +236,8 @@ erDiagram
 | Column | Type | Key | Nullable | Description |
 |--------|------|-----|----------|-------------|
 | id | integer | PK |  |  |
-| recipient | string |  |  | Email address that receives the daily report. |
-| enabled | boolean |  |  | Whether the daily report is enabled. |
+| recipient | string (text) |  |  | Email address that receives the daily report. |
+| enabled | boolean (integer) |  |  | Whether the daily report is enabled. |
 
 ## Shop
 
@@ -284,8 +284,8 @@ erDiagram
 | Column | Type | Key | Nullable | Description |
 |--------|------|-----|----------|-------------|
 | id | integer | PK |  |  |
-| sku | string | UK |  | Stock-keeping unit (unique). |
-| name | string |  |  | Display name. |
+| sku | string (text) | UK |  | Stock-keeping unit (unique). |
+| name | string (text) |  |  | Display name. |
 | price_cents | integer |  |  | Price in minor units; the DB column is price_cents per the naming strategy. |
 
 **Constraints:**
@@ -337,12 +337,12 @@ erDiagram
 | Column | Type | Key | Nullable | Description |
 |--------|------|-----|----------|-------------|
 | id | integer | PK |  |  |
-| name | string |  |  | Full legal name |
-| email | string |  |  | Billing email. |
+| name | string (text) |  |  | Full legal name |
+| email | string (text) |  |  | Billing email. |
 | name_length | integer |  | Y | Number of characters in the name, computed in SQL (no physical column). |
-| address_street | string | \[Address\] |  | Street line. |
-| address_city | string | \[Address\] |  | City name. |
-| address_zip_code | string | \[Address\] | Y | Optional postal / ZIP code. |
+| address_street | string (text) | \[Address\] |  | Street line. |
+| address_city | string (text) | \[Address\] |  | City name. |
+| address_zip_code | string (text) | \[Address\] | Y | Optional postal / ZIP code. |
 
 **Constraints:**
 

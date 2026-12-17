@@ -16,6 +16,7 @@ mikro-orm-markdown --config ./mikro-orm.config.ts [options]
 | `--tsconfig <path>` | — | `tsconfig.json` used when loading a `.ts` config; defaults to the nearest one beside the config file |
 | `--src <paths...>` | — | Original TypeScript entity source paths/globs; only needed when MikroORM discovers entities from compiled JavaScript. See [Compiled JavaScript builds](/mikro-orm-markdown/guides/compiled-js/). |
 | `--exclude-columns <names...>` | — | DB column names to omit from every entity. See [Excluding columns](/mikro-orm-markdown/guides/exclude-columns/). |
+| `--erd-column-type <type>` | `generic` | Type shown in the ERD: `generic` (the generic word) or `db` (the DB column type of the configured driver). See [Column types](/mikro-orm-markdown/guides/column-types/#db-column-types). |
 | `--mermaid-layout <layout>` | — | Mermaid layout engine (`dagre` \| `elk` \| `elk.stress`). Omit to use the viewer's default. |
 | `--mermaid-theme <theme>` | — | Mermaid theme (`default` \| `neutral` \| `dark` \| `forest` \| `base`). Omit to use the viewer's default. |
 

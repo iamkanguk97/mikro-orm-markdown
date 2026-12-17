@@ -6,6 +6,7 @@ import {
   EntitySchema,
   Formula,
   MetadataStorage,
+  type Options,
   PrimaryKey,
   Property,
   ReflectMetadataProvider,
@@ -36,6 +37,7 @@ import {
 import { inMemorySqliteOptions } from '../helpers/orm.js';
 import { COLLISION_DTO_SOURCE, COLLISION_ENTITY_SOURCE, fixturePath } from '../helpers/paths.js';
 import { makeTempDir } from '../helpers/temp-dir.js';
+import { extractMermaidDiagramSources, parseMermaidDiagram, parseMermaidErSnapshot } from '../render/mermaid-parser.js';
 
 const COMPILED_IDENTITY_SOURCE = fixturePath('source-identity', 'compiled', 'CompiledIdentityEntity.ts');
 const COMPILED_IDENTITY_DUPLICATE = fixturePath('source-identity', 'compiled-duplicate', 'CompiledIdentityEntity.ts');
@@ -175,6 +177,10 @@ function readErdColumnTypes(md: string, entityName: string): Record<string, stri
   );
 }
 
+/** The generic word of each Type cell, without the parenthesized DB type. */
+function withoutDbTypes(cells: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(Object.entries(cells).map(([name, cell]) => [name, cell.split(' (')[0] ?? cell]));
+}
 /** Column name → Type cell, read from the entity's Markdown table. */
 function readTableColumnTypes(md: string, entityName: string): Record<string, string> {
   const sectionStart = md.indexOf(`### ${entityName}\n`);
@@ -242,13 +248,13 @@ describe('generateMarkdown', () => {
     // succeeds when generateMarkdown injects TsMorphMetadataProvider.
     const md = await generateMarkdown({ orm: typeOmittedConfig, title: 'API Provider Test' });
     expect(md.startsWith('# API Provider Test')).toBe(true);
-    expect(md).toContain('| name | string |');
+    expect(md).toContain('| name | string (text) |');
 
     // Calling generateMarkdown with an already-set metadataProvider must be a no-op.
     const configWithProvider = { ...typeOmittedConfig, metadataProvider: TsMorphMetadataProvider };
     const md2 = await generateMarkdown({ orm: configWithProvider, title: 'API Provider Test 2' });
     expect(md2.startsWith('# API Provider Test 2')).toBe(true);
-    expect(md2).toContain('| name | string |');
+    expect(md2).toContain('| name | string (text) |');
   });
 
   it('falls back to the default provider with a structured warning when TsMorph has no source file', async () => {
@@ -267,7 +273,7 @@ describe('generateMarkdown', () => {
 
     expect(md.startsWith('# Runtime JS')).toBe(true);
     expect(md).toContain('### RuntimeJsUser');
-    expect(md).toContain('| name | string |');
+    expect(md).toContain('| name | string (text) |');
     expect(structuredWarnings).toContainEqual(
       expect.objectContaining({
         title: 'TypeScript metadata source unavailable',
@@ -415,7 +421,7 @@ describe('generateMarkdown', () => {
     });
 
     expect(md).toContain('### InstanceListedSchemaUser');
-    expect(md).toContain('| name | string |');
+    expect(md).toContain('| name | string (text) |');
     expect(structuredWarnings).toContainEqual(
       expect.objectContaining({
         title: 'JSDoc unavailable for schema-defined entities',
@@ -588,12 +594,155 @@ describe('generateMarkdown', () => {
 
       for (const entityName of ['ColumnSurveySchema', 'ColumnSurveyDecorator']) {
         expect(readErdColumnTypes(md, entityName)).toEqual(expectedSurveyedTypes);
-        expect(readTableColumnTypes(md, entityName)).toEqual(expectedSurveyedTypes);
+        expect(withoutDbTypes(readTableColumnTypes(md, entityName))).toEqual(expectedSurveyedTypes);
       }
       // No MikroORM type class name (JsonType, BigIntType, IntervalType, …) reaches the output.
       expect(md).not.toMatch(/\w+Type\b/);
     }
   );
+
+  describe('DB column types', () => {
+    /** A fresh pair per call (discovery rewrites schemas in place): a parent with an enum and a child that points at it. */
+    function makeForeignKeySchemas(): EntitySchema[] {
+      return [
+        new EntitySchema({
+          name: 'DbTypeAuthor',
+          properties: {
+            id: { type: 'number', primary: true },
+            status: { enum: true, items: ['active', 'banned'], type: 'string' },
+          },
+        }),
+        new EntitySchema({
+          name: 'DbTypeBook',
+          properties: {
+            id: { type: 'number', primary: true },
+            author: { kind: 'm:1', entity: 'DbTypeAuthor' },
+          },
+        }),
+      ];
+    }
+
+    /** Column → [Type cell, ERD type in 'db' mode] for the survey columns whose DB type differs per driver. */
+    const expectedBySurveyDriver = {
+      SQLite: {
+        id: ['integer', 'integer'],
+        c_string: ['string (text)', 'text'],
+        c_float8: ['float (float8)', 'float8'],
+        c_datetime: ['datetime', 'datetime'],
+        c_json: ['json', 'json'],
+        c_boolean: ['boolean (integer)', 'integer'],
+      },
+      PostgreSQL: {
+        id: ['integer (serial)', 'serial'],
+        c_string: ['string (varchar(255))', 'varchar(255)'],
+        c_float8: ['float (double precision)', 'double precision'],
+        c_datetime: ['datetime (timestamptz)', 'timestamptz'],
+        c_json: ['json (jsonb)', 'jsonb'],
+        c_boolean: ['boolean', 'boolean'],
+      },
+      MySQL: {
+        id: ['integer (int)', 'int'],
+        c_string: ['string (varchar(255))', 'varchar(255)'],
+        c_float8: ['float (float8)', 'float8'],
+        c_datetime: ['datetime', 'datetime'],
+        c_json: ['json', 'json'],
+        c_boolean: ['boolean (tinyint(1))', 'tinyint(1)'],
+      },
+      MariaDB: {
+        id: ['integer (int)', 'int'],
+        c_string: ['string (varchar(255))', 'varchar(255)'],
+        c_float8: ['float (float8)', 'float8'],
+        c_datetime: ['datetime', 'datetime'],
+        c_json: ['json', 'json'],
+        c_boolean: ['boolean (tinyint(1))', 'tinyint(1)'],
+      },
+    } as const;
+
+    it.each(sqlDriverSmokeCases)(
+      'shows the %s column types in the table and, on request, in the ERD',
+      async (name, driver, dbName) => {
+        const orm = (): Options => ({ driver, dbName, entities: [makeColumnSurveySchema()] });
+        const [tableMd, erdMd, genericMd] = await Promise.all([
+          generateMarkdown({ orm: orm(), onWarn: () => {} }),
+          generateMarkdown({ orm: orm(), erdColumnType: 'db', onWarn: () => {} }),
+          generateMarkdown({ orm: orm(), erdColumnType: 'generic', onWarn: () => {} }),
+        ]);
+        const expected = expectedBySurveyDriver[name];
+        const tableCells = readTableColumnTypes(tableMd, 'ColumnSurveySchema');
+        const snapshot = await parseMermaidErSnapshot(extractMermaidDiagramSources(erdMd)[0] ?? '');
+        const erdTypes = Object.fromEntries(
+          (snapshot.entities[0]?.attributes ?? []).map((attribute, index) => [
+            attribute,
+            snapshot.entities[0]?.attributeTypes[index],
+          ])
+        );
+        for (const [column, [cell, erdType]] of Object.entries(expected)) {
+          expect(tableCells[column]).toBe(cell);
+          expect(erdTypes[column]).toBe(erdType);
+        }
+        // 'db' only changes the ERD; the table is identical and 'generic' is the default.
+        expect(readTableColumnTypes(erdMd, 'ColumnSurveySchema')).toEqual(tableCells);
+        expect(genericMd).toBe(tableMd);
+        expect(readErdColumnTypes(genericMd, 'ColumnSurveySchema')).toMatchObject(
+          Object.fromEntries(Object.keys(expected).map((column) => [column, expectedSurveyedTypes[column]]))
+        );
+      }
+    );
+
+    it('takes a foreign key column type from the FK property, not the referenced entity', async () => {
+      const postgres = async (erdColumnType: 'generic' | 'db'): Promise<string> =>
+        generateMarkdown({
+          orm: { driver: PostgreSqlDriver, dbName: 'mikro_orm_markdown_test', entities: makeForeignKeySchemas() },
+          erdColumnType,
+          onWarn: () => {},
+        });
+      const md = await postgres('db');
+      // The referenced id is `serial`; the column that stores it is a plain `int`.
+      expect(readTableColumnTypes(md, 'DbTypeAuthor').id).toBe('integer (serial)');
+      expect(readTableColumnTypes(md, 'DbTypeBook').author_id).toBe('integer (int)');
+      expect(readErdColumnTypes(md, 'DbTypeBook').author_id).toBe('int');
+      expect(readErdColumnTypes(await postgres('generic'), 'DbTypeBook').author_id).toBe('integer');
+    });
+
+    it('shows only the generic word for a @Formula column, which has no physical column', async () => {
+      const entities = (): EntitySchema[] => [
+        new EntitySchema({
+          name: 'DbTypeFormula',
+          properties: {
+            id: { type: 'number', primary: true },
+            name: { type: 'string' },
+            nameLength: { type: 'integer', formula: 'LENGTH(name)' },
+          },
+        }),
+      ];
+      const orm = (): Options => ({
+        driver: PostgreSqlDriver,
+        dbName: 'mikro_orm_markdown_test',
+        entities: entities(),
+      });
+      const [tableMd, erdMd] = await Promise.all([
+        generateMarkdown({ orm: orm(), onWarn: () => {} }),
+        generateMarkdown({ orm: orm(), erdColumnType: 'db', onWarn: () => {} }),
+      ]);
+
+      expect(readTableColumnTypes(tableMd, 'DbTypeFormula').name_length).toBe('integer');
+      expect(readTableColumnTypes(tableMd, 'DbTypeFormula').name).toBe('string (varchar(255))');
+      expect(readErdColumnTypes(erdMd, 'DbTypeFormula').name_length).toBe('integer');
+    });
+
+    it('writes a MySQL enum without quotes in the ERD and as declared in the table', async () => {
+      const md = await generateMarkdown({
+        orm: { driver: MySqlDriver, dbName: 'mikro_orm_markdown_test', entities: makeForeignKeySchemas() },
+        erdColumnType: 'db',
+        onWarn: () => {},
+      });
+      const [fence] = extractMermaidDiagramSources(md);
+
+      expect(readTableColumnTypes(md, 'DbTypeAuthor').status).toBe("string (enum('active','banned'))");
+      expect(readErdColumnTypes(md, 'DbTypeAuthor').status).toBe('enum(active,banned)');
+      await expect(parseMermaidDiagram(fence ?? '')).resolves.toMatchObject({ diagramType: 'er' });
+    });
+  });
 
   it('rejects explicit src paths that match no source files', async () => {
     const pending = generateMarkdown({
@@ -665,7 +814,7 @@ describe('generateMarkdown', () => {
     });
 
     expect(md).toContain(
-      '| address_street | string | \\[CoverageAddress\\] |  | Street description from the embeddable source. |'
+      '| address_street | string (text) | \\[CoverageAddress\\] |  | Street description from the embeddable source. |'
     );
   });
 
@@ -714,7 +863,7 @@ describe('generateMarkdown', () => {
     expect(md).toContain('## EntityNamespace');
     expect(md).toContain('### CollisionEntity');
     expect(md).toContain('> Entity source description');
-    expect(md).toContain('| name | string |  |  | Entity name description |');
+    expect(md).toContain('| name | string (text) |  |  | Entity name description |');
     expect(md).not.toContain('DtoNamespace');
     expect(md).not.toContain('DtoErdNamespace');
     expect(md).not.toContain('DtoDescribeNamespace');
