@@ -277,7 +277,7 @@ describe('renderMarkdown — column table', () => {
 
   it('Author email column appears with UK key', async () => {
     const md = await getFixtureMarkdown();
-    expect(md).toContain('| email | string | UK |');
+    expect(md).toContain('| email | string (text) | UK |');
   });
 
   it('Post author_id column appears with FK key showing TS property name', async () => {
@@ -288,7 +288,7 @@ describe('renderMarkdown — column table', () => {
   it('normalizes parameterized SQL types to generic types in the table (H4)', async () => {
     const md = await getFixtureMarkdown();
     // The Author.nickname column is declared as varchar(255); normalizeType maps it to 'string'.
-    expect(md).toContain('| nickname | string |');
+    expect(md).toContain('| nickname | string (text) |');
     const tableRow = md.split('\n').find((line) => line.startsWith('| nickname |'));
     expect(tableRow).not.toContain('varchar_255_');
   });
@@ -393,21 +393,21 @@ describe('renderMarkdown — column table', () => {
 
   it('property JSDoc description appears in column table', async () => {
     const md = await getFixtureMarkdown();
-    expect(md).toContain('| name | string |  |  | 작성자 이름 |');
+    expect(md).toContain('| name | string (text) |  |  | 작성자 이름 |');
   });
 
   it('shows an STI parent property description in every child table', async () => {
     const md = await getFixtureMarkdown();
     const animals = extractSection(md, 'Animals');
 
-    expect(extractEntitySection(animals, 'Dog')).toContain('| name | string |  |  | Display name. |');
-    expect(extractEntitySection(animals, 'Cat')).toContain('| name | string |  |  | Display name. |');
+    expect(extractEntitySection(animals, 'Dog')).toContain('| name | string (text) |  |  | Display name. |');
+    expect(extractEntitySection(animals, 'Cat')).toContain('| name | string (text) |  |  | Display name. |');
   });
 
   it('falls back to @Property({ comment }) when a column has no JSDoc', async () => {
     const md = await getFixtureMarkdown();
     // Customer.name has no JSDoc, only a comment
-    expect(md).toContain('| name | string |  |  | 고객 이름 |');
+    expect(md).toContain('| name | string (text) |  |  | 고객 이름 |');
   });
 
   it('JSDoc description wins over @Property({ comment }) when both exist', async () => {
@@ -420,7 +420,7 @@ describe('renderMarkdown — column table', () => {
   it('nullable column shows Y in Nullable cell', async () => {
     const md = await getFixtureMarkdown();
     // Post.body is nullable
-    expect(md).toContain('| body | string |  | Y |');
+    expect(md).toContain('| body | string (text) |  | Y |');
   });
 
   it('non-nullable column has empty Nullable cell', async () => {
@@ -524,12 +524,12 @@ describe('renderMarkdown — MikroORM specific columns', () => {
 
   it('embedded column falls back to the @Embeddable class JSDoc for its Description', async () => {
     const md = await getFixtureMarkdown();
-    expect(md).toContain('| address_street | string | \\[Address\\] |  | 도로명 주소. |');
+    expect(md).toContain('| address_street | string (text) | \\[Address\\] |  | 도로명 주소. |');
   });
 
   it('discriminator column shows "discriminator" in Key column', async () => {
     const md = await getFixtureMarkdown();
-    expect(md).toContain('| type | string | discriminator |');
+    expect(md).toContain('| type | string (text) | discriminator |');
   });
 
   it('STI root has discriminator column note', async () => {
@@ -940,3 +940,77 @@ function extractEntitySection(md: string, entityName: string): string {
   const nextEntity = md.indexOf('\n### ', start + 1);
   return nextEntity === -1 ? md.slice(start) : md.slice(start, nextEntity);
 }
+
+describe('renderMarkdown — DB column type', () => {
+  function makeTypedColumn(fieldName: string, type: string, dbType?: string, isForeignKey = false): ColumnModel {
+    return {
+      propName: fieldName,
+      fieldName,
+      type,
+      ...(dbType !== undefined && { dbType }),
+      isPrimary: false,
+      isForeignKey,
+      isUnique: false,
+      isNullable: false,
+    };
+  }
+  const entity = {
+    model: {
+      className: 'Product',
+      tableName: 'product',
+      columns: [
+        makeTypedColumn('name', 'varchar(255)', 'varchar(255)'),
+        makeTypedColumn('email', 'string', 'citext'),
+        makeTypedColumn('price', 'numeric(10,2)', 'numeric(10,2)'),
+        makeTypedColumn('meta', 'JsonType', 'jsonb'),
+        makeTypedColumn('created_at', 'Date', 'datetime'),
+        makeTypedColumn('tags', 'string[]', 'text[]'),
+        makeTypedColumn('author_id', 'integer', 'int', true),
+        makeTypedColumn('plain', 'string'),
+      ],
+      constraints: [],
+    },
+    jsDoc: undefined,
+    propDocs: new Map(),
+  };
+  const docModel: DocumentModel = {
+    title: 'DB types',
+    groups: [{ name: 'default', erdEntities: [entity], erdRelations: [], textEntities: [entity] }],
+  };
+
+  it('appends the DB type in parentheses after the generic word', () => {
+    const md = renderMarkdown(docModel);
+
+    expect(md).toContain('| name | string (varchar(255)) |');
+    expect(md).toContain('| email | string (citext) |');
+    expect(md).toContain('| price | decimal (numeric(10,2)) |');
+    expect(md).toContain('| meta | json (jsonb) |');
+  });
+
+  it('omits the parentheses when the DB type equals the generic word', () => {
+    const md = renderMarkdown(docModel);
+
+    expect(md).toContain('| created_at | datetime |');
+    expect(md).toContain('| plain | string |');
+  });
+
+  it('escapes Markdown characters in the DB type of a pass-through type', () => {
+    expect(renderMarkdown(docModel)).toContain('| tags | string\\[\\] (text\\[\\]) |');
+  });
+
+  it('shows the FK column type from the FK column itself', () => {
+    expect(renderMarkdown(docModel)).toContain('| author_id | integer (int) |');
+  });
+
+  it('is not changed by the ERD column type option', () => {
+    const generic = renderMarkdown(docModel, undefined, 'generic');
+    const db = renderMarkdown(docModel, undefined, 'db');
+    const table = (md: string): string => md.slice(md.indexOf('### Product'));
+
+    expect(table(db)).toBe(table(generic));
+    expect(generic).toContain('    string name\n');
+    expect(db).toContain('    varchar(255) name\n');
+    expect(db).toContain('    citext email\n');
+    expect(db).toContain('    jsonb meta\n');
+  });
+});
