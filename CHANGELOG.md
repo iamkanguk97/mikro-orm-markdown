@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.0](https://github.com/iamkanguk97/mikro-orm-markdown/compare/v2.3.0...v2.4.0) (2026-12-17)
+
+
+### Added
+
+* show DB column types in the column table and, on request, the ERD ([#211](https://github.com/iamkanguk97/mikro-orm-markdown/issues/211)) ([acceb5f](https://github.com/iamkanguk97/mikro-orm-markdown/commit/acceb5fc71dfd8bdf6327c711e0f705caae89460)), refs [#166](https://github.com/iamkanguk97/mikro-orm-markdown/issues/166)
+
 ## [2.3.0](https://github.com/iamkanguk97/mikro-orm-markdown/compare/v2.2.1...v2.3.0) (2026-12-09)
 
 
