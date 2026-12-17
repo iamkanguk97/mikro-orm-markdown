@@ -90,6 +90,7 @@ npm run erd
 | `--tsconfig <path>`    | —                 | `.ts` config 로드 시 사용할 `tsconfig.json`; 기본값은 config 파일 근처의 가장 가까운 파일 |
 | `--src <paths...>`     | —                 | 원본 TypeScript 엔티티 소스 경로/glob; MikroORM이 컴파일된 JavaScript에서 엔티티를 discovery할 때만 필요 |
 | `--exclude-columns <names...>` | —         | 모든 엔티티에서 생략할 DB 컬럼 이름. [컬럼 제외](#컬럼-제외) 참고. |
+| `--erd-column-type <type>` | `generic`    | ERD에 표시할 타입: `generic` 단어 또는 설정된 드라이버의 `db` 컬럼 타입. [컬럼 타입](https://iamkanguk97.github.io/mikro-orm-markdown/ko/guides/column-types/#db-컬럼-타입) 참고. |
 | `--mermaid-layout <layout>` | —           | Mermaid 레이아웃 엔진 (`dagre\|elk\|elk.stress`). 생략하면 뷰어 기본값 사용. |
 | `--mermaid-theme <theme>`   | —           | Mermaid 테마 (`default\|neutral\|dark\|forest\|base`). 생략하면 뷰어 기본값 사용. |
 
@@ -292,13 +293,14 @@ erDiagram
 
 > 등록된 사용자가 작성한 블로그 게시글입니다.
 
-| Column    | Type    | Key         | Nullable | Description |
-| --------- | ------- | ----------- | -------- | ----------- |
-| id        | integer | PK          |          |             |
-| title     | string  |             |          | 게시글 제목 |
-| body      | text    |             | Y        |             |
-| author_id | integer | FK (author) |          |             |
+| Column    | Type                    | Key         | Nullable | Description |
+| --------- | ----------------------- | ----------- | -------- | ----------- |
+| id        | integer (serial)        | PK          |          |             |
+| title     | string (varchar(255))   |             |          | 게시글 제목 |
+| body      | string (text)           |             | Y        |             |
+| author_id | integer (int)           | FK (author) |          |             |
 ```
+Type 칸에는 DB에 독립적인 단어 뒤에 설정된 드라이버(여기서는 PostgreSQL)의 DB 컬럼 타입이 괄호로 붙습니다. DB 타입이 단어와 같으면(예: MySQL `datetime`) 괄호는 생략됩니다. ERD에는 단어만 표시되며, 대신 DB 컬럼 타입을 그리려면 `--erd-column-type db`(API에서는 `erdColumnType: 'db'`)를 사용하세요. `numeric(10,2)`, `double precision`처럼 쉼표나 공백이 있는 타입은 Mermaid 11.16 이상이 필요합니다.
 
 **생성 결과의 MikroORM 전용 표기 의미:**
 
@@ -446,6 +448,7 @@ await writeFile('./ERD.md', markdown, 'utf-8');
 | `src` | 원본 TypeScript 엔티티 소스 경로/glob입니다. `orm.entities`가 컴파일된 JavaScript를 discovery할 때만 필요합니다. |
 | `onWarn` | 컴파일된 JavaScript에서 JSDoc을 읽지 못하는 상황 같은 non-fatal warning을 받을 callback입니다. 첫 번째 인자는 항상 일반 문자열 메시지입니다. 두 번째 파라미터를 선언한 callback은 긴 안내형 warning에서 `{ title, detail, impact, fix }` 구조의 객체를 추가로 받으며, `console.warn`처럼 가변 인자 로거를 그대로 전달한 경우에는 문자열만 받습니다. |
 | `mermaid` | Mermaid 렌더링 옵션입니다. 아래 [Mermaid 렌더링 옵션](#mermaid-렌더링-옵션)을 참고하세요. |
+| `erdColumnType` | `'generic'`(기본값) 또는 `'db'`입니다. ERD에 표시할 타입을 고릅니다: 일반 단어 또는 설정된 드라이버의 DB 컬럼 타입. 컬럼 표에는 영향이 없습니다. |
 | `excludeColumns` | 모든 엔티티에서 생략할 DB 컬럼 이름 목록입니다 (예: `['created_at', 'updated_at']`). [컬럼 제외](#컬럼-제외)를 참고하세요. |
 
 MikroORM config를 비동기적으로 만들어야 한다면 직접 resolve한 뒤 결과 options object를 전달하세요:

@@ -8,6 +8,13 @@ export interface ColumnModel {
   fieldName: string;
   /** Raw MikroORM type string (e.g. "integer", "varchar(255)"). */
   type: string;
+  /**
+   * DB column type for the configured driver, from MikroORM's `prop.columnTypes`
+   * (e.g. "varchar(255)", "timestamptz"). For FK columns it is the FK property's
+   * own type, not the referenced entity's. Absent for @Formula columns, which
+   * have no physical column, and when MikroORM reports none.
+   */
+  dbType?: string;
   isPrimary: boolean;
   isForeignKey: boolean;
   isUnique: boolean;

@@ -2150,3 +2150,71 @@ describe('buildDiagramModel — cycle-aware FK-as-PK type resolution', () => {
     ]);
   });
 });
+
+describe('buildDiagramModel — DB column type', () => {
+  it('reads dbType from columnTypes for scalar, FK and embedded JSON columns', () => {
+    const author = makeEntityMeta({
+      className: 'Author',
+      tableName: 'author',
+      primaryKeys: ['id'],
+      properties: { id: { ...pkProperty(), columnTypes: ['serial'] } },
+    });
+    const book = makeEntityMeta({
+      className: 'Book',
+      tableName: 'book',
+      primaryKeys: ['id'],
+      properties: {
+        id: { ...pkProperty(), columnTypes: ['int'] },
+        title: {
+          name: 'title',
+          fieldNames: ['title'],
+          type: 'string',
+          kind: ReferenceKind.SCALAR,
+          columnTypes: ['citext'],
+        },
+        bare: { name: 'bare', fieldNames: ['bare'], type: 'string', kind: ReferenceKind.SCALAR },
+        blank: { name: 'blank', fieldNames: ['blank'], type: 'string', kind: ReferenceKind.SCALAR, columnTypes: [' '] },
+        author: {
+          name: 'author',
+          fieldNames: ['author_id'],
+          type: 'Author',
+          kind: ReferenceKind.MANY_TO_ONE,
+          columnTypes: ['int'],
+        },
+        title_length: {
+          name: 'title_length',
+          fieldNames: ['title_length'],
+          type: 'integer',
+          kind: ReferenceKind.SCALAR,
+          persist: false,
+          formula: () => 'LEN(title)',
+          columnTypes: ['int'],
+        },
+        meta: {
+          name: 'meta',
+          fieldNames: ['meta'],
+          type: 'Meta',
+          kind: ReferenceKind.EMBEDDED,
+          object: true,
+          columnTypes: ['jsonb'],
+        },
+      },
+    });
+    const columns = buildDiagramModel([author, book]).entities.find((e) => e.className === 'Book')?.columns ?? [];
+    const dbTypes = Object.fromEntries(columns.map((column) => [column.fieldName, column.dbType]));
+
+    // The FK takes its own `int`, not the referenced entity's `serial`.
+    expect(dbTypes).toEqual({
+      id: 'int',
+      title: 'citext',
+      bare: undefined,
+      blank: undefined,
+      author_id: 'int',
+      title_length: undefined,
+      meta: 'jsonb',
+    });
+    expect(columns.find((column) => column.fieldName === 'bare')).not.toHaveProperty('dbType');
+    // A @Formula column has no physical column, so the `int` MikroORM fills in is dropped.
+    expect(columns.find((column) => column.fieldName === 'title_length')).not.toHaveProperty('dbType');
+  });
+});

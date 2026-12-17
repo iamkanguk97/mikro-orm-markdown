@@ -29,6 +29,7 @@ await writeFile('./ERD.md', markdown, 'utf-8');
 | `src` | 원본 TypeScript 엔티티 소스 경로/glob입니다. `orm.entities`가 컴파일된 JavaScript를 discovery할 때만 필요합니다. |
 | `onWarn` | 컴파일된 JavaScript에서 JSDoc을 읽지 못하는 상황 같은 non-fatal warning을 받을 callback입니다. 첫 번째 인자는 항상 일반 문자열 메시지입니다. 두 번째 파라미터를 선언한 callback은 긴 안내형 warning에서 `{ title, detail, impact, fix }` 구조의 객체를 추가로 받으며, `console.warn`처럼 가변 인자 로거를 그대로 전달한 경우에는 문자열만 받습니다. |
 | `mermaid` | Mermaid 렌더링 옵션입니다 (선택). [Mermaid 렌더링 옵션](/mikro-orm-markdown/ko/guides/mermaid-options/)을 참고하세요. |
+| `erdColumnType` | `'generic'`(기본값) 또는 `'db'`입니다. ERD에 표시할 타입을 고릅니다. [컬럼 타입](/mikro-orm-markdown/ko/guides/column-types/#db-컬럼-타입)을 참고하세요. |
 | `excludeColumns` | 모든 엔티티에서 생략할 DB 컬럼 이름 목록입니다 (예: `['created_at', 'updated_at']`). [컬럼 제외](/mikro-orm-markdown/ko/guides/exclude-columns/)를 참고하세요. |
 
 ## 비동기 config
