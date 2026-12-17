@@ -208,6 +208,7 @@ function buildEmbeddedColumns(prop: EntityProperty): ColumnModel[] {
       propName: prop.name,
       fieldName: prop.fieldNames?.[0] ?? prop.name,
       type: 'json',
+      ...dbTypeAt(prop, 0),
       isPrimary: false,
       isForeignKey: false,
       isUnique: isPropertyColumnUnique(prop),
@@ -266,6 +267,9 @@ function buildScalarColumns(prop: EntityProperty, owningMeta: EntityMetadata): C
       // it verbatim. Guard against a missing type so downstream string
       // handling never sees undefined (matches the FK path's defaulting).
       type: prop.type ?? 'unknown',
+      // MikroORM fills columnTypes for @Formula properties too (`int` on
+      // PostgreSQL), but they have no physical column, so they get no DB type.
+      ...(formulaExpr === undefined && dbTypeAt(prop, 0)),
       isPrimary: prop.primary === true,
       isForeignKey: false,
       isUnique: isPropertyColumnUnique(prop),
@@ -389,6 +393,15 @@ function resolveIndexPredicate(indexType: unknown): string | undefined {
   }
 }
 
+/**
+ * The DB column type MikroORM computed for the property's `index`-th column
+ * (`prop.columnTypes`, filled during discovery without a database connection).
+ * Returned as a spreadable fragment so a column without one omits the key.
+ */
+function dbTypeAt(prop: EntityProperty, index: number): { dbType?: string } {
+  const dbType = prop.columnTypes?.[index]?.trim();
+  return dbType ? { dbType } : {};
+}
 function buildForeignKeyColumns(prop: EntityProperty, metaByClass: Map<string, EntityMetadata>): ColumnModel[] {
   const fieldNames = prop.fieldNames && prop.fieldNames.length > 0 ? prop.fieldNames : [`${prop.name}_id`];
   const fkTypes = resolveFkTypes(prop, metaByClass, fieldNames.length);
@@ -402,6 +415,7 @@ function buildForeignKeyColumns(prop: EntityProperty, metaByClass: Map<string, E
     propName: prop.name,
     fieldName,
     type: fkTypes[index] ?? fkTypes[0] ?? FALLBACK_COLUMN_TYPE,
+    ...dbTypeAt(prop, index),
     isPrimary: prop.primary === true,
     isForeignKey: true,
     isUnique: isCompositeOwningOneToOneUnique ? false : isPropertyColumnUnique(prop),

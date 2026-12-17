@@ -154,6 +154,40 @@ describe('official Mermaid parser contract', () => {
     expect(snapshot.entities[0]?.attributeTypes).toEqual(types);
   });
 
+  it("parses a fence from 'db' mode and reads each DB type back as written", async () => {
+    const model: DiagramModel = {
+      entities: [
+        {
+          className: 'Sample',
+          tableName: 'sample',
+          columns: [
+            { ...makeColumn('name', 'string'), dbType: 'varchar(255)' },
+            { ...makeColumn('price', 'decimal'), dbType: 'numeric(10,2)' },
+            { ...makeColumn('ratio', 'float'), dbType: 'double precision' },
+            { ...makeColumn('tags', 'array'), dbType: 'text[]' },
+            { ...makeColumn('status', 'string'), dbType: "enum('active','banned')" },
+            { ...makeColumn('created_at', 'datetime'), dbType: 'timestamptz' },
+            { ...makeColumn('author_id', 'integer'), dbType: 'int', isForeignKey: true },
+            makeColumn('computed', 'string'),
+          ],
+          constraints: [],
+        },
+      ],
+      relations: [],
+    };
+    const snapshot = await parseMermaidErSnapshot(renderErDiagram(model, undefined, 'db'));
+
+    expect(snapshot.entities[0]?.attributeTypes).toEqual([
+      'varchar(255)',
+      'numeric(10,2)',
+      'double precision',
+      'text[]',
+      'enum(active,banned)',
+      'timestamptz',
+      'int',
+      'string',
+    ]);
+  });
   it('reads back every printable ASCII character at the start, middle and end of a column type', async () => {
     const characters = Array.from({ length: 0x7e - 0x21 + 1 }, (_, index) => String.fromCharCode(0x21 + index));
     const types = ['x y', ...characters.flatMap((character) => [`${character}xy`, `x${character}y`, `xy${character}`])];

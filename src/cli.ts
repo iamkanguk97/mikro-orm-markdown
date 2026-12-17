@@ -11,8 +11,8 @@ import { typeScriptImportHint } from './config-import-hint.js';
 import { DEFAULT_TITLE } from './defaults.js';
 import { causeChain, errorMessage } from './error-chain.js';
 import { generateMarkdown, StructuredError, type StructuredMessage } from './index.js';
-import type { MermaidLayout, MermaidRenderOptions, MermaidTheme } from './render/mermaid.js';
-import { MERMAID_LAYOUTS, MERMAID_THEMES } from './render/mermaid.js';
+import type { ErdColumnType, MermaidLayout, MermaidRenderOptions, MermaidTheme } from './render/mermaid.js';
+import { ERD_COLUMN_TYPES, MERMAID_LAYOUTS, MERMAID_THEMES } from './render/mermaid.js';
 
 interface CliOptions {
   config: string;
@@ -24,6 +24,7 @@ interface CliOptions {
   excludeColumns?: string[];
   mermaidLayout?: MermaidLayout;
   mermaidTheme?: MermaidTheme;
+  erdColumnType?: ErdColumnType;
 }
 
 export interface LoadOrmOptionsOptions {
@@ -434,6 +435,7 @@ async function run(opts: CliOptions): Promise<void> {
       ...(opts.src !== undefined && { src: opts.src }),
       ...(opts.excludeColumns !== undefined && { excludeColumns: opts.excludeColumns }),
       ...(mermaid !== undefined && { mermaid }),
+      ...(opts.erdColumnType !== undefined && { erdColumnType: opts.erdColumnType }),
       onWarn: (message: string, warning?: StructuredMessage): void =>
         void process.stderr.write(formatCliWarning(message, warning)),
     });
@@ -473,6 +475,14 @@ const program = new Command()
   .option(
     '--exclude-columns <names...>',
     'DB column names to omit from every ERD box and column table (exact match; constraints are kept)'
+  )
+  .addOption(
+    new Option(
+      '--erd-column-type <type>',
+      `Type shown in the ERD: the generic word or the DB column type (${ERD_COLUMN_TYPES.join('|')})`
+    )
+      .choices(ERD_COLUMN_TYPES)
+      .default('generic')
   )
   .addOption(
     new Option(

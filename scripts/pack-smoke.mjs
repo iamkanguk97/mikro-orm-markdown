@@ -102,11 +102,11 @@ export default {
 const DOCUMENT_NEEDLES = [
   'erDiagram',
   '### PackSmokeUser',
-  '| name | string |',
+  '| name | string',
   '## Taxonomy',
   '### PackSmokeTag',
   '> Schema-defined tag for the pack smoke.',
-  '| label | string |',
+  '| label | string',
   'Human-readable tag label.',
 ];
 
@@ -148,7 +148,7 @@ generateMarkdown({
   title: 'Pack Smoke CJS',
 })
   .then((md) => {
-    for (const needle of ['# Pack Smoke CJS', 'erDiagram', '### PackSmokeUser', '| name | string |']) {
+    for (const needle of ['# Pack Smoke CJS', 'erDiagram', '### PackSmokeUser', '| name | string']) {
       if (!md.includes(needle)) throw new Error('CJS generateMarkdown output is missing: ' + needle);
     }
     console.log('[pack-smoke] CJS API generated a real document');

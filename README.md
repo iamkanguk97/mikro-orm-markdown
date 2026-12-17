@@ -90,6 +90,7 @@ npm run erd
 | `--tsconfig <path>`    | —                 | `tsconfig.json` used when loading a `.ts` config; defaults to the nearest one beside the config file |
 | `--src <paths...>`     | —                 | Original TypeScript entity source paths/globs; only needed when MikroORM discovers entities from compiled JavaScript |
 | `--exclude-columns <names...>` | —         | DB column names to omit from every entity. See [Excluding columns](#excluding-columns). |
+| `--erd-column-type <type>` | `generic`     | Type shown in the ERD: `generic` word or `db` column type of the configured driver. See [Column types](https://iamkanguk97.github.io/mikro-orm-markdown/guides/column-types/#db-column-types). |
 | `--mermaid-layout <layout>` | —            | Mermaid layout engine (`dagre\|elk\|elk.stress`). Omit to use the viewer's default. |
 | `--mermaid-theme <theme>`   | —            | Mermaid theme (`default\|neutral\|dark\|forest\|base`). Omit to use the viewer's default. |
 
@@ -292,13 +293,14 @@ Each entity also gets a column table. For example, the generated `Post` section 
 
 > Blog post authored by a registered user.
 
-| Column    | Type    | Key         | Nullable | Description |
-| --------- | ------- | ----------- | -------- | ----------- |
-| id        | integer | PK          |          |             |
-| title     | string  |             |          | Post title  |
-| body      | text    |             | Y        |             |
-| author_id | integer | FK (author) |          |             |
+| Column    | Type                    | Key         | Nullable | Description |
+| --------- | ----------------------- | ----------- | -------- | ----------- |
+| id        | integer (serial)        | PK          |          |             |
+| title     | string (varchar(255))   |             |          | Post title  |
+| body      | string (text)           |             | Y        |             |
+| author_id | integer (int)           | FK (author) |          |             |
 ```
+The Type cell shows the database-neutral word followed by the DB column type of the configured driver in parentheses (PostgreSQL here). The parentheses are left out when the DB type is the word itself, such as MySQL `datetime`. The ERD shows the word only; pass `--erd-column-type db` (`erdColumnType: 'db'` in the API) to draw the DB column type there instead. Types with a comma or a space, such as `numeric(10,2)` and `double precision`, need Mermaid 11.16 or later.
 
 MikroORM-specific annotations in the generated output:
 
@@ -446,6 +448,7 @@ Programmatic options:
 | `src` | Original TypeScript entity source paths/globs. Only needed when `orm.entities` discovers compiled JavaScript. |
 | `onWarn` | Callback for non-fatal warnings, such as compiled JavaScript JSDoc loss. Always receives a plain message string. Handlers that declare a second parameter also receive a structured `{ title, detail, impact, fix }` object for long guidance warnings; variadic loggers passed directly (e.g. `console.warn`) keep receiving just the string. |
 | `mermaid` | Optional Mermaid rendering options. See [Mermaid rendering options](#mermaid-rendering-options) below. |
+| `erdColumnType` | `'generic'` (default) or `'db'`. Chooses the type the ERD shows: the generic word or the DB column type of the configured driver. The column table is not affected. |
 | `excludeColumns` | DB column names to omit from every entity, e.g. `['created_at', 'updated_at']`. See [Excluding columns](#excluding-columns). |
 
 If your MikroORM config is asynchronous, resolve it yourself and pass the resulting options object:

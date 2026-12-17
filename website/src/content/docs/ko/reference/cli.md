@@ -16,6 +16,7 @@ mikro-orm-markdown --config ./mikro-orm.config.ts [options]
 | `--tsconfig <path>` | — | `.ts` config 로드 시 사용할 `tsconfig.json`; 기본값은 config 파일 근처의 가장 가까운 파일 |
 | `--src <paths...>` | — | 원본 TypeScript 엔티티 소스 경로/glob; MikroORM이 컴파일된 JavaScript에서 엔티티를 discovery할 때만 필요. [컴파일된 JavaScript 빌드](/mikro-orm-markdown/ko/guides/compiled-js/) 참고. |
 | `--exclude-columns <names...>` | — | 모든 엔티티에서 생략할 DB 컬럼 이름. [컬럼 제외](/mikro-orm-markdown/ko/guides/exclude-columns/) 참고. |
+| `--erd-column-type <type>` | `generic` | ERD에 표시할 타입: `generic`(일반 단어) 또는 `db`(설정된 드라이버의 DB 컬럼 타입). [컬럼 타입](/mikro-orm-markdown/ko/guides/column-types/#db-컬럼-타입)을 참고하세요. |
 | `--mermaid-layout <layout>` | — | Mermaid 레이아웃 엔진 (`dagre` \| `elk` \| `elk.stress`). 생략하면 뷰어 기본값 사용. |
 | `--mermaid-theme <theme>` | — | Mermaid 테마 (`default` \| `neutral` \| `dark` \| `forest` \| `base`). 생략하면 뷰어 기본값 사용. |
 

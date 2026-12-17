@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ColumnModel, DiagramModel, RelationEdge } from '../../src/model/types.js';
 import { escapeMermaidQuotedText } from '../../src/render/escape.js';
-import { normalizeType, renderErDiagram } from '../../src/render/mermaid.js';
+import { describeColumnType, normalizeType, renderErDiagram, toErdDbType } from '../../src/render/mermaid.js';
 import { parseMermaidDiagram } from './mermaid-parser.js';
 
 describe('renderErDiagram — M3 rendering', () => {
@@ -666,4 +666,89 @@ describe('normalizeType', () => {
       expect(normalizeType(input)).toBe(input);
     }
   );
+});
+
+describe('renderErDiagram — erdColumnType', () => {
+  function makeColumn(
+    fieldName: string,
+    type: string,
+    dbType?: string,
+    overrides: Partial<ColumnModel> = {}
+  ): ColumnModel {
+    return {
+      propName: fieldName,
+      fieldName,
+      type,
+      ...(dbType !== undefined && { dbType }),
+      isPrimary: false,
+      isForeignKey: false,
+      isUnique: false,
+      isNullable: false,
+      ...overrides,
+    };
+  }
+  function makeModel(columns: ColumnModel[]): DiagramModel {
+    return { entities: [{ className: 'Sample', tableName: 'sample', columns, constraints: [] }], relations: [] };
+  }
+  const columns = [
+    makeColumn('name', 'varchar(255)', 'varchar(255)'),
+    makeColumn('price', 'numeric(10,2)', 'numeric(10,2)'),
+    makeColumn('ratio', 'float8', 'double precision'),
+    makeColumn('status', 'string', "enum('active','banned')"),
+    makeColumn('author_id', 'integer', 'int', { isForeignKey: true, referencedEntity: 'Author' }),
+    makeColumn('computed', 'string'),
+  ];
+
+  it('keeps the generic word by default and when set to generic', () => {
+    const model = makeModel(columns);
+
+    expect(renderErDiagram(model)).toContain('    string name\n');
+    expect(renderErDiagram(model, undefined, 'generic')).toBe(renderErDiagram(model));
+    expect(renderErDiagram(model)).not.toContain('varchar');
+  });
+
+  it("shows the DB column type in 'db' mode", () => {
+    const erd = renderErDiagram(makeModel(columns), undefined, 'db');
+
+    expect(erd).toContain('    varchar(255) name\n');
+    expect(erd).toContain('    numeric(10,2) price\n');
+    expect(erd).toContain('    `double precision` ratio\n');
+    expect(erd).toContain('    enum(active,banned) status\n');
+    expect(erd).toContain('    int author_id\n');
+  });
+
+  it("keeps the generic word in 'db' mode for a column without a DB type", () => {
+    expect(renderErDiagram(makeModel(columns), undefined, 'db')).toContain('    string computed\n');
+  });
+
+  it("keeps keys, comments and frontmatter in 'db' mode", () => {
+    const model = makeModel([makeColumn('id', 'integer', 'serial', { isPrimary: true })]);
+
+    expect(renderErDiagram(model, { theme: 'dark' }, 'db')).toBe(
+      '---\nconfig:\n  theme: dark\n---\nerDiagram\n  Sample {\n    serial id PK\n  }'
+    );
+  });
+
+  it('describes the table type as the generic word followed by the DB type', () => {
+    expect(describeColumnType(makeColumn('name', 'varchar(255)', 'varchar(255)'))).toBe('string (varchar(255))');
+    expect(describeColumnType(makeColumn('price', 'numeric(10,2)', 'numeric(10,2)'))).toBe('decimal (numeric(10,2))');
+    expect(describeColumnType(makeColumn('author_id', 'integer', 'int'))).toBe('integer (int)');
+  });
+
+  it('leaves the parentheses out when the DB type is the generic word or is missing', () => {
+    expect(describeColumnType(makeColumn('created_at', 'Date', 'datetime'))).toBe('datetime');
+    expect(describeColumnType(makeColumn('created_at', 'Date', 'DATETIME'))).toBe('datetime');
+    expect(describeColumnType(makeColumn('name', 'string'))).toBe('string');
+  });
+
+  it.each([
+    ["enum('a','b')", 'enum(a,b)'],
+    ["ENUM('a', 'b')", 'ENUM(a, b)'],
+    ["set('x','y')", 'set(x,y)'],
+    ['varchar(255)', 'varchar(255)'],
+    ['text[]', 'text[]'],
+    ['double precision', 'double precision'],
+  ])('writes the DB type %s as %s in the ERD', (dbType, expected) => {
+    expect(toErdDbType(dbType)).toBe(expected);
+  });
 });

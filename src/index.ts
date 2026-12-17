@@ -19,12 +19,12 @@ import { isRenderableMeta } from './metadata/renderable.js';
 import { buildDocumentModel, type DocumentModel } from './model/build.js';
 import { MissingTsMorphSourceError, withTsMorphMetadataProvider } from './provider.js';
 import { renderMarkdown } from './render/markdown.js';
-import type { MermaidRenderOptions } from './render/mermaid.js';
+import type { ErdColumnType, MermaidRenderOptions } from './render/mermaid.js';
 
 export type { StructuredMessage, WarnHandler } from './messages.js';
 export { StructuredError } from './messages.js';
 export { MetadataLoadError } from './metadata/load.js';
-export type { MermaidLayout, MermaidRenderOptions, MermaidTheme } from './render/mermaid.js';
+export type { ErdColumnType, MermaidLayout, MermaidRenderOptions, MermaidTheme } from './render/mermaid.js';
 
 /** Options for the programmatic API. */
 export interface GenerateMarkdownOptions {
@@ -54,6 +54,17 @@ export interface GenerateMarkdownOptions {
    * is prepended to each erDiagram fence. Omit to preserve default viewer behavior.
    */
   mermaid?: MermaidRenderOptions;
+  /**
+   * Which type the ERD shows for each column. `'generic'` (default) shows the
+   * database-neutral word (`string`, `integer`). `'db'` shows the DB column
+   * type of the configured driver instead (`varchar(255)`, `timestamptz`).
+   * The Markdown table is not affected: it always shows the generic word
+   * followed by the DB type in parentheses.
+   *
+   * Types with a comma or a space (`numeric(10,2)`, `double precision`) need
+   * Mermaid 11.16 or later to draw.
+   */
+  erdColumnType?: ErdColumnType;
   /**
    * DB column names to omit from every entity's ERD box and column table,
    * e.g. shared audit columns like `['created_at', 'updated_at']`. Matching is
@@ -343,7 +354,7 @@ async function loadEntityMetadataWithTsMorphFallback(
  * ```
  */
 export async function generateMarkdown(options: GenerateMarkdownOptions): Promise<string> {
-  const { orm, title = DEFAULT_TITLE, description, src, onWarn, mermaid, excludeColumns } = options;
+  const { orm, title = DEFAULT_TITLE, description, src, onWarn, mermaid, excludeColumns, erdColumnType } = options;
 
   const effectiveOrm = await withTsMorphMetadataProvider(orm);
   const loaded = await loadEntityMetadataWithTsMorphFallback(orm, effectiveOrm, onWarn);
@@ -374,5 +385,5 @@ export async function generateMarkdown(options: GenerateMarkdownOptions): Promis
   if (explicitSrc) {
     assertExplicitEmbeddableJsDocSourceCoverage(jsDocResult, docModel);
   }
-  return renderMarkdown(docModel, mermaid);
+  return renderMarkdown(docModel, mermaid, erdColumnType);
 }
