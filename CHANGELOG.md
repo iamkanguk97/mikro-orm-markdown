@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.5.0](https://github.com/iamkanguk97/mikro-orm-markdown/compare/v2.4.0...v2.5.0) (2026-12-23)
+
+
+### Added
+
+* map array element types to the generic type words ([#226](https://github.com/iamkanguk97/mikro-orm-markdown/issues/226)) ([3a436af](https://github.com/iamkanguk97/mikro-orm-markdown/commit/3a436afb3a25f1d120db3ae2b0391fdde7c2a182))
+
 ## [2.4.0](https://github.com/iamkanguk97/mikro-orm-markdown/compare/v2.3.0...v2.4.0) (2026-12-17)
 
 
