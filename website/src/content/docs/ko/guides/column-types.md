@@ -44,7 +44,7 @@ description: 컬럼 타입을 정해진 일반 단어로 표시하는 방식을 
 - DB 타입이 단어와 같으면(대소문자 무시) 괄호는 생략됩니다. MySQL의 `datetime`은 `datetime`으로 표시됩니다.
 - 외래 키 컬럼에는 참조 대상 엔티티가 아니라 FK 프로퍼티 자체의 타입이 표시됩니다. `serial` 기본 키를 참조하는 컬럼은 `int`로 저장됩니다.
 - `@Formula` 컬럼은 실제 컬럼이 없으므로 일반 단어만 표시됩니다.
-- 배열 컬럼은 요소 타입과 상관없이 PostgreSQL에서는 `text[]`, MySQL, MariaDB, SQLite에서는 `text`로 표시됩니다. MikroORM이 배열을 문자열로 저장하기 때문입니다. 다른 타입으로 저장하려면 `columnType`을 지정하세요. PostgreSQL에서 `columnType: 'int[]'`를 지정하면 `integer[] (int[])`로 표시됩니다.
+- 배열 컬럼은 요소 타입과 상관없이 PostgreSQL에서는 `text[]`, MySQL, MariaDB, SQLite에서는 `text`로 표시됩니다. MikroORM이 배열을 문자열로 저장하기 때문입니다. 다른 타입으로 저장하려면 `columnType`을 지정하세요. PostgreSQL에서 `columnType: 'int[]'`를 지정하면 `integer[] (int[])`로 표시됩니다. PostgreSQL에서는 `columnType` 없이도 다른 타입으로 저장되는 선언이 두 가지 있습니다. 네이티브 enum 배열(`nativeEnumName: 'doc_status'`)은 `doc_status[]`로, `p.integer().array()`처럼 요소 타입을 정한 `defineEntity()` 프로퍼티는 `int[]`로 표시됩니다.
 ### ERD에 DB 타입 표시
 ERD에는 기본적으로 일반 단어가 표시됩니다. 대신 DB 컬럼 타입을 그리려면 `erdColumnType: 'db'`(CLI: `--erd-column-type db`)를 설정하세요. ERD에는 두 타입이 함께 표시되지 않고 하나만 표시되며, 컬럼 표에는 영향이 없습니다.
 ```bash
