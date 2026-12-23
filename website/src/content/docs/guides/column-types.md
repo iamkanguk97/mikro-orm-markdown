@@ -24,7 +24,10 @@ Every recognized column type renders as one of 11 generic words, in both the ERD
 - Names are matched without regard to case, and a length or precision is ignored: `VARCHAR(255)` renders as `string`, `numeric(10,2)` as `decimal`.
 - The one exception to case is `Date`. A JavaScript `Date` property holds a date and a time, so it renders as `datetime`; the SQL type `date` renders as `date`.
 - The word comes from the entity type (`type`), not the DB column type (`columnType`). A `number` property forced to a float column with `columnType: 'real'` still renders as `integer`. The column table also shows the DB column type, see [DB column types](#db-column-types).
-- A type with no generic word is written as declared: `interval`, `geometry`, `tsvector`, `string[]`, and custom types such as `PointType`.
+- An array keeps its `[]` and only its element type is matched: `number[]` renders as `integer[]`, `varchar(20)[]` as `string[]`, and `number[][]` as `integer[][]`. A PostgreSQL array size is left out, so `int[3]` renders as `integer[]`. The SQL `ARRAY` keyword is not supported: `integer ARRAY` is written as declared.
+- An array whose element type MikroORM does not record renders as the single word `array`: a property declared with `type: 'array'`, a `defineEntity()` property built with `.array()`, and an array property with no `type` option when the entities are read without `ts-morph`, such as entities compiled to JavaScript. One document can therefore show both `array` and `integer[]`.
+- A type with no generic word is written as declared: `interval`, `geometry`, `tsvector`, and custom types such as `PointType`. So is an array of such a type, such as `Status[]`.
+- A TypeScript `readonly` is not shown in any type: `readonly number[]` renders as `integer[]`, and `readonly Status[]` as `Status[]`.
 
 ## DB column types
 The word hides what the database stores: `@Property({ columnType: 'citext' })` and `varchar(255)` are both `string`. The column table therefore adds the DB column type of the configured driver in parentheses. MikroORM computes it during discovery, so no database connection is needed.
@@ -36,10 +39,12 @@ The word hides what the database stores: `@Property({ columnType: 'citext' })` a
 | price | `decimal (numeric(10,2))` |
 | meta | `json (jsonb)` |
 | created_at | `datetime (timestamptz)` |
+| scores | `integer[] (text[])` |
 - The word is the same on every driver; only the part in parentheses follows the driver.
 - The parentheses are left out when the DB type is the word itself, ignoring case: MySQL `datetime` stays `datetime`.
 - A foreign key column shows the type of the FK property itself, not the referenced entity's. A `serial` primary key is stored in a referencing column as `int`.
 - A `@Formula` column has no physical column, so it shows only the generic word.
+- An array column shows `text[]` on PostgreSQL and `text` on MySQL, MariaDB, and SQLite, whatever its element type: MikroORM stores an array as text. To store a different type, set `columnType`. With `columnType: 'int[]'` on PostgreSQL, the cell reads `integer[] (int[])`.
 ### Showing the DB type in the ERD
 The ERD shows the generic word by default. To draw the DB column type there instead, set `erdColumnType: 'db'` (CLI: `--erd-column-type db`). The ERD shows one type, never both, and the column table is not affected.
 ```bash
@@ -57,7 +62,7 @@ The ERD draws such a type with the same spelling as the column table. Only the M
 
 | Declared as | Mermaid source | Drawn as |
 |---|---|---|
-| `string[]` | `string[]` | `string[]` |
+| `Status[]` | `Status[]` | `Status[]` |
 | `geometry(Point,4326)` | `geometry(Point,4326)` | `geometry(Point,4326)` |
 | `bit varying(8)` | `` `bit varying(8)` `` | `bit varying(8)` |
 | `'draft' \| 'published'` (TypeScript union) | `` `"draft" \| "published"` `` | `"draft" \| "published"` |

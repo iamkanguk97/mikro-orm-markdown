@@ -79,7 +79,8 @@ const sqlDriverSmokeCases = [
  * One column per surveyed type declaration: [column name, the `type` the
  * developer writes, the generic word expected in the rendered output].
  * It covers every name MikroORM itself knows (its common list plus the
- * PostgreSQL aliases) and the dialect spellings and pass-through types on top.
+ * PostgreSQL aliases) and the dialect spellings, pass-through types and
+ * arrays on top.
  */
 const surveyedColumnTypes = [
   ['id', 'number', 'integer'],
@@ -139,6 +140,13 @@ const surveyedColumnTypes = [
   ['c_geometry', 'geometry', 'geometry'],
   ['c_tsvector', 'tsvector', 'tsvector'],
   ['c_array', 'array', 'array'],
+  ['c_number_array', 'number[]', 'integer[]'],
+  ['c_varchar_array', 'varchar(20)[]', 'string[]'],
+  ['c_numeric_array', 'numeric(10,2)[]', 'decimal[]'],
+  ['c_date_array', 'Date[]', 'datetime[]'],
+  ['c_string_array', 'string[]', 'string[]'],
+  ['c_readonly_array', 'readonly number[]', 'integer[]'],
+  ['c_sized_array', 'int[3]', 'integer[]'],
 ] as const;
 
 const expectedSurveyedTypes = Object.fromEntries(surveyedColumnTypes.map(([name, , generic]) => [name, generic]));
@@ -181,7 +189,11 @@ function readErdColumnTypes(md: string, entityName: string): Record<string, stri
 function withoutDbTypes(cells: Record<string, string>): Record<string, string> {
   return Object.fromEntries(Object.entries(cells).map(([name, cell]) => [name, cell.split(' (')[0] ?? cell]));
 }
-/** Column name → Type cell, read from the entity's Markdown table. */
+/**
+ * Column name → Type cell, read from the entity's Markdown table. The cell is
+ * returned as a reader sees it: the backslashes that escape an array type's
+ * brackets (`integer\[\]`) are taken off.
+ */
 function readTableColumnTypes(md: string, entityName: string): Record<string, string> {
   const sectionStart = md.indexOf(`### ${entityName}\n`);
   const nextSection = md.indexOf('\n### ', sectionStart + 1);
@@ -190,7 +202,7 @@ function readTableColumnTypes(md: string, entityName: string): Record<string, st
   return Object.fromEntries(
     rows.map((row) => {
       const [, name, type] = row.split('|').map((cell) => cell.trim());
-      return [name, type];
+      return [name, type?.replace(/\\([[\]])/g, '$1')];
     })
   );
 }
@@ -631,6 +643,7 @@ describe('generateMarkdown', () => {
         c_datetime: ['datetime', 'datetime'],
         c_json: ['json', 'json'],
         c_boolean: ['boolean (integer)', 'integer'],
+        c_number_array: ['integer[] (text)', 'text'],
       },
       PostgreSQL: {
         id: ['integer (serial)', 'serial'],
@@ -639,6 +652,7 @@ describe('generateMarkdown', () => {
         c_datetime: ['datetime (timestamptz)', 'timestamptz'],
         c_json: ['json (jsonb)', 'jsonb'],
         c_boolean: ['boolean', 'boolean'],
+        c_number_array: ['integer[] (text[])', 'text[]'],
       },
       MySQL: {
         id: ['integer (int)', 'int'],
@@ -647,6 +661,7 @@ describe('generateMarkdown', () => {
         c_datetime: ['datetime', 'datetime'],
         c_json: ['json', 'json'],
         c_boolean: ['boolean (tinyint(1))', 'tinyint(1)'],
+        c_number_array: ['integer[] (text)', 'text'],
       },
       MariaDB: {
         id: ['integer (int)', 'int'],
@@ -655,6 +670,7 @@ describe('generateMarkdown', () => {
         c_datetime: ['datetime', 'datetime'],
         c_json: ['json', 'json'],
         c_boolean: ['boolean (tinyint(1))', 'tinyint(1)'],
+        c_number_array: ['integer[] (text)', 'text'],
       },
     } as const;
 
@@ -728,6 +744,32 @@ describe('generateMarkdown', () => {
       expect(readTableColumnTypes(tableMd, 'DbTypeFormula').name_length).toBe('integer');
       expect(readTableColumnTypes(tableMd, 'DbTypeFormula').name).toBe('string (varchar(255))');
       expect(readErdColumnTypes(erdMd, 'DbTypeFormula').name_length).toBe('integer');
+    });
+
+    // MikroORM stores an array as text whatever its element type: `text[]` on PostgreSQL.
+    // Only `columnType` changes the column, and the generic word does not follow it.
+    it('shows the DB type MikroORM stores an array in, and the one a developer sets with columnType', async () => {
+      const md = await generateMarkdown({
+        orm: {
+          driver: PostgreSqlDriver,
+          dbName: 'mikro_orm_markdown_test',
+          entities: [
+            new EntitySchema({
+              name: 'DbTypeArray',
+              properties: {
+                id: { type: 'number', primary: true },
+                scores: { type: 'number[]' },
+                ranks: { type: 'number[]', columnType: 'int[]' },
+              },
+            }),
+          ],
+        },
+        onWarn: () => {},
+      });
+
+      expect(readTableColumnTypes(md, 'DbTypeArray').scores).toBe('integer[] (text[])');
+      expect(readTableColumnTypes(md, 'DbTypeArray').ranks).toBe('integer[] (int[])');
+      expect(readErdColumnTypes(md, 'DbTypeArray')).toMatchObject({ scores: 'integer[]', ranks: 'integer[]' });
     });
 
     it('writes a MySQL enum without quotes in the ERD and as declared in the table', async () => {

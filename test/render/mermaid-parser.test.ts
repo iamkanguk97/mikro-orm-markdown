@@ -122,7 +122,7 @@ describe('official Mermaid parser contract', () => {
     const types = [
       'string[]',
       'geometry(Point,4326)',
-      'numeric(10,2)[]',
+      'geometry(Point,4326)[]',
       'public.citext',
       'bit varying(8)',
       "set('a','b')",
@@ -152,6 +152,30 @@ describe('official Mermaid parser contract', () => {
     const snapshot = await parseMermaidErSnapshot(renderErDiagram(makeTypedModel(types)));
 
     expect(snapshot.entities[0]?.attributeTypes).toEqual(types);
+  });
+
+  it('reads back an array type with the generic word of its element', async () => {
+    const declared = [
+      'number[]',
+      'numeric(10,2)[]',
+      'Date[]',
+      'timestamp with time zone[]',
+      'number[][]',
+      'readonly number[]',
+      'int[3]',
+    ];
+
+    const snapshot = await parseMermaidErSnapshot(renderErDiagram(makeTypedModel(declared)));
+
+    expect(snapshot.entities[0]?.attributeTypes).toEqual([
+      'integer[]',
+      'decimal[]',
+      'datetime[]',
+      'datetime[]',
+      'integer[][]',
+      'integer[]',
+      'integer[]',
+    ]);
   });
 
   it("parses a fence from 'db' mode and reads each DB type back as written", async () => {
