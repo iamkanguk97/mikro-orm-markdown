@@ -70,6 +70,16 @@ Expecting 'ATTRIBUTE_WORD', got ','
 
 [컬럼 타입](/mikro-orm-markdown/ko/guides/column-types/#선언한-그대로-표시되는-타입과-erd)을 참고하세요.
 
+## 배열 컬럼의 DB 타입이 `text[]`나 `text`로 표시되는 경우
+
+`number[]` 프로퍼티는 컬럼 표에서 PostgreSQL이면 `integer[] (text[])`, MySQL, MariaDB, SQLite이면 `integer[] (text)`로 표시됩니다. 괄호 안은 MikroORM이 만드는 DB 컬럼 타입입니다. MikroORM은 요소 타입과 상관없이 배열을 문자열로 저장하므로, 문서가 잘못 표시한 것이 아닙니다.
+
+다른 타입으로 저장하려면 프로퍼티에 `columnType`을 지정하세요. PostgreSQL에서 `@Property({ columnType: 'int[]' })`는 `integer[] (int[])`로 표시됩니다.
+
+MikroORM은 `columnType`에 적은 타입을 검사하지 않고 `CREATE TABLE` 문에 그대로 씁니다. DB가 지원하지 않는 타입을 적으면 테이블을 만들 때 DB에서 오류가 납니다. 예를 들어 MySQL에는 `int[]` 타입이 없습니다.
+
+[컬럼 타입](/mikro-orm-markdown/ko/guides/column-types/#db-컬럼-타입)을 참고하세요.
+
 ## Config 파일 요구사항
 
 config 파일은 일반 설정 객체를 **default export** 해야 합니다 — [CLI 옵션](/mikro-orm-markdown/ko/reference/cli/#config-파일-요구사항)을 참고하세요. config를 비동기적으로 만들어야 한다면 [프로그래밍 API](/mikro-orm-markdown/ko/reference/api/)를 사용하세요.

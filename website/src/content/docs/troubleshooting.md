@@ -70,6 +70,16 @@ The character after `got` is `,`, `.`, or a backtick. A type that renders as a g
 
 See [Column types](/mikro-orm-markdown/guides/column-types/#types-written-as-declared-in-the-erd).
 
+## An array column shows `text[]` or `text` as its DB type
+
+A `number[]` property reads `integer[] (text[])` in the column table on PostgreSQL, and `integer[] (text)` on MySQL, MariaDB, and SQLite. The part in parentheses is the DB column type that MikroORM creates. MikroORM stores an array as text whatever its element type, so the document is not showing it wrong.
+
+To store a different type, set `columnType` on the property. On PostgreSQL, `@Property({ columnType: 'int[]' })` reads `integer[] (int[])`.
+
+MikroORM does not check the type written in `columnType`; it writes it into the `CREATE TABLE` statement as is. A type the database does not support makes the database fail when the table is created. MySQL, for example, has no `int[]` type.
+
+See [Column types](/mikro-orm-markdown/guides/column-types/#db-column-types).
+
 ## Config file requirements
 
 The config file must have a **default export** of a plain configuration object — see [CLI Options](/mikro-orm-markdown/reference/cli/#config-file-requirements). If you need to resolve the config asynchronously, use the [programmatic API](/mikro-orm-markdown/reference/api/).

@@ -965,6 +965,7 @@ describe('renderMarkdown — DB column type', () => {
         makeTypedColumn('meta', 'JsonType', 'jsonb'),
         makeTypedColumn('created_at', 'Date', 'datetime'),
         makeTypedColumn('tags', 'string[]', 'text[]'),
+        makeTypedColumn('scores', 'number[]', 'text[]'),
         makeTypedColumn('author_id', 'integer', 'int', true),
         makeTypedColumn('plain', 'string'),
       ],
@@ -996,6 +997,10 @@ describe('renderMarkdown — DB column type', () => {
 
   it('escapes Markdown characters in the DB type of a pass-through type', () => {
     expect(renderMarkdown(docModel)).toContain('| tags | string\\[\\] (text\\[\\]) |');
+  });
+
+  it('shows the generic word of an array element before the DB type the array is stored in', () => {
+    expect(renderMarkdown(docModel)).toContain('| scores | integer\\[\\] (text\\[\\]) |');
   });
 
   it('shows the FK column type from the FK column itself', () => {

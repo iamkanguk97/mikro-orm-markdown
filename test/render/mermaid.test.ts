@@ -304,9 +304,9 @@ describe('renderErDiagram — attribute type slot', () => {
 
   it.each([
     ['string[]', 'string[] col'],
-    ['text[]', 'text[] col'],
+    ['tsvector[]', 'tsvector[] col'],
     ['geometry(Point,4326)', 'geometry(Point,4326) col'],
-    ['numeric(10,2)[]', 'numeric(10,2)[] col'],
+    ['geometry(Point,4326)[]', 'geometry(Point,4326)[] col'],
     ['public.citext', 'public.citext col'],
     ['my-type', 'my-type col'],
     ['pkey', 'pkey col'],
@@ -338,6 +338,32 @@ describe('renderErDiagram — attribute type slot', () => {
     ['_x_', '`#95;x#95;` col'],
     ['__brand__', '`#95;#95;brand#95;#95;` col'],
   ])('wraps a type in backticks when the bare type slot would reject it: %s', async (type, expectedLine) => {
+    const result = renderColumn(type);
+
+    expect(result.split('\n')).toContain(`    ${expectedLine}`);
+    await expect(parseMermaidDiagram(result)).resolves.toMatchObject({ diagramType: 'er' });
+  });
+
+  // The generic word has no comma or space, so these arrays no longer need backticks or Mermaid 11.16.
+  it.each([
+    ['number[]', 'integer[] col'],
+    ['numeric(10,2)[]', 'decimal[] col'],
+    ['timestamp with time zone[]', 'datetime[] col'],
+    ['number[][]', 'integer[][] col'],
+    ['readonly number[]', 'integer[] col'],
+    ['int[3]', 'integer[] col'],
+  ])('draws the array type %s with the generic word of its element', async (type, expectedLine) => {
+    const result = renderColumn(type);
+
+    expect(result.split('\n')).toContain(`    ${expectedLine}`);
+    await expect(parseMermaidDiagram(result)).resolves.toMatchObject({ diagramType: 'er' });
+  });
+
+  // Without the word and its space these types need no backticks.
+  it.each([
+    ['readonly Status[]', 'Status[] col'],
+    ['readonly [number, number]', '`[number, number]` col'],
+  ])('draws the readonly type %s without the word readonly', async (type, expectedLine) => {
     const result = renderColumn(type);
 
     expect(result.split('\n')).toContain(`    ${expectedLine}`);
@@ -660,12 +686,112 @@ describe('normalizeType', () => {
     expect(normalizeType('interval(6)')).toBe('interval(6)');
   });
 
-  it.each(['interval', 'geometry', 'tsvector', 'string[]', 'text[]', 'unknown', 'Point', 'PointType'])(
+  it.each(['interval', 'geometry', 'tsvector', 'unknown', 'Point', 'PointType'])(
     'passes %s through unchanged',
     (input) => {
       expect(normalizeType(input)).toBe(input);
     }
   );
+
+  it.each([
+    ['number[]', 'integer[]'],
+    ['bigint[]', 'integer[]'],
+    ['int[]', 'integer[]'],
+    ['INT[]', 'integer[]'],
+    ['text[]', 'string[]'],
+    ['varchar(20)[]', 'string[]'],
+    ['character varying(20)[]', 'string[]'],
+    ['numeric(10,2)[]', 'decimal[]'],
+    ['double precision[]', 'float[]'],
+    ['tinyint(1)[]', 'boolean[]'],
+    ['timestamptz[]', 'datetime[]'],
+    ['timestamp with time zone[]', 'datetime[]'],
+    ['jsonb[]', 'json[]'],
+  ])('maps the element type of the array %s and keeps the brackets: %s', (input, expected) => {
+    expect(normalizeType(input)).toBe(expected);
+  });
+
+  it('keeps every pair of brackets of a nested array', () => {
+    expect(normalizeType('number[][]')).toBe('integer[][]');
+    expect(normalizeType('int[][][]')).toBe('integer[][][]');
+  });
+
+  it('tells an array of JS Date from an array of the SQL date type', () => {
+    expect(normalizeType('Date[]')).toBe('datetime[]');
+    expect(normalizeType('date[]')).toBe('date[]');
+  });
+
+  // The element already reads as its generic word, so the array reads the same before and after.
+  it.each(['string[]', 'boolean[]', 'uuid[]'])('keeps the array %s as declared', (input) => {
+    expect(normalizeType(input)).toBe(input);
+  });
+
+  it.each(['Status[]', 'geometry(Point,4326)[]', '(string | number)[]', 'PointType[]'])(
+    'passes the array %s through unchanged when its element has no generic word',
+    (input) => {
+      expect(normalizeType(input)).toBe(input);
+    }
+  );
+
+  // The TypeScript `readonly` modifier says nothing about the column, so `readonly X` reads exactly as `X`.
+  // ts-morph stores `readonly number[]` for a readonly array and for `ReadonlyArray<number>`,
+  // and repeats the word for a nested `ReadonlyArray`.
+  it.each([
+    ['readonly number[]', 'integer[]'],
+    ['readonly number[][]', 'integer[][]'],
+    ['readonly Date[]', 'datetime[]'],
+    ['readonly string[]', 'string[]'],
+    ['readonly readonly number[][]', 'integer[][]'],
+    ['readonly Status[]', 'Status[]'],
+    ['readonly Status[3]', 'Status[3]'],
+    ['readonly [number, number]', '[number, number]'],
+    ['readonly string | number', 'string | number'],
+    ['{ readonly lat: number; readonly lng: number; }', '{ lat: number; lng: number; }'],
+    ['{ readonly lat: number; }[]', '{ lat: number; }[]'],
+    ['Map<string, readonly number[]>', 'Map<string, number[]>'],
+  ])('leaves readonly out of %s: %s', (input, expected) => {
+    expect(normalizeType(input)).toBe(expected);
+  });
+
+  // Only the modifier is left out: a quoted value, a property named `readonly`,
+  // and a type whose name starts with `Readonly` are not the modifier.
+  it.each([
+    '"readonly" | "editable"',
+    '"readonly mode" | "edit mode"',
+    '{ readonly: boolean; }',
+    'ReadonlyMap<string, number>',
+    'Readonly<{ lat: number; }>',
+  ])('keeps %s as declared', (input) => {
+    expect(normalizeType(input)).toBe(input);
+  });
+
+  // A backslash keeps a quote inside a quoted value: ts-morph stores the
+  // value `say "readonly mode"` as `"say \"readonly mode\""`.
+  it.each([String.raw`"edit" | "say \"readonly mode\""`, String.raw`'edit' | 'it\'s readonly mode'`])(
+    'keeps the quoted value with an escaped quote in %s as declared',
+    (input) => {
+      expect(normalizeType(input)).toBe(input);
+    }
+  );
+
+  // PostgreSQL accepts a size inside the brackets. The generic word leaves it out, like a length.
+  it.each([
+    ['int[3]', 'integer[]'],
+    ['int[3][3]', 'integer[][]'],
+    ['varchar(20)[5]', 'string[]'],
+    ['numeric(10,2)[2][]', 'decimal[][]'],
+  ])('leaves the size out of the sized array %s: %s', (input, expected) => {
+    expect(normalizeType(input)).toBe(expected);
+  });
+
+  it('passes a sized array through unchanged, size included, when its element has no generic word', () => {
+    expect(normalizeType('Status[3]')).toBe('Status[3]');
+  });
+
+  // A tuple, the SQL `ARRAY` keyword and PostgreSQL's internal `_int4` are not read as arrays.
+  it.each(['[number, number]', 'integer ARRAY', '_int4'])('does not read %s as an array of a generic type', (input) => {
+    expect(normalizeType(input)).toBe(input);
+  });
 });
 
 describe('renderErDiagram — erdColumnType', () => {
@@ -717,6 +843,13 @@ describe('renderErDiagram — erdColumnType', () => {
     expect(erd).toContain('    int author_id\n');
   });
 
+  // MikroORM copies a type it does not know into the DB column type, `readonly` included.
+  it("leaves readonly out of the DB column type in 'db' mode", () => {
+    const model = makeModel([makeColumn('pair', 'readonly [number, number]', 'readonly [number, number]')]);
+
+    expect(renderErDiagram(model, undefined, 'db')).toContain('    `[number, number]` pair\n');
+  });
+
   it("keeps the generic word in 'db' mode for a column without a DB type", () => {
     expect(renderErDiagram(makeModel(columns), undefined, 'db')).toContain('    string computed\n');
   });
@@ -741,6 +874,36 @@ describe('renderErDiagram — erdColumnType', () => {
     expect(describeColumnType(makeColumn('name', 'string'))).toBe('string');
   });
 
+  // MikroORM stores an array as text unless `columnType` is set: `text[]` on PostgreSQL, `text` elsewhere.
+  it('describes an array column as the mapped element type followed by the DB type', () => {
+    expect(describeColumnType(makeColumn('scores', 'number[]', 'text[]'))).toBe('integer[] (text[])');
+    expect(describeColumnType(makeColumn('scores', 'number[]', 'text'))).toBe('integer[] (text)');
+    expect(describeColumnType(makeColumn('scores', 'number[]', 'int[]'))).toBe('integer[] (int[])');
+    expect(describeColumnType(makeColumn('scores', 'number[]', 'INTEGER[]'))).toBe('integer[]');
+    expect(describeColumnType(makeColumn('scores', 'readonly number[]', 'text[]'))).toBe('integer[] (text[])');
+    expect(describeColumnType(makeColumn('rgb', 'int[3]', 'int[3]'))).toBe('integer[] (int[3])');
+  });
+
+  // MikroORM copies a type it does not know into the DB column type, `readonly` included.
+  it('leaves readonly out of the table type, the DB type in parentheses included', () => {
+    expect(describeColumnType(makeColumn('tags', 'readonly Status[]', 'text[]'))).toBe('Status[] (text[])');
+    expect(describeColumnType(makeColumn('pair', 'readonly [number, number]', 'readonly [number, number]'))).toBe(
+      '[number, number]'
+    );
+    expect(describeColumnType(makeColumn('mode', '"readonly" | "editable"', "enum('readonly','editable')"))).toBe(
+      '"readonly" | "editable" (enum(\'readonly\',\'editable\'))'
+    );
+  });
+
+  // MikroORM writes an apostrophe inside a MySQL enum value unescaped, so the
+  // quotes cannot tell where a value ends. The value list is a DB type, never
+  // a TypeScript type, so it is shown as it is.
+  it('keeps every value of a MySQL enum in the table type', () => {
+    expect(describeColumnType(makeColumn('mode', 'string', "enum('it's readonly mode','edit')"))).toBe(
+      "string (enum('it's readonly mode','edit'))"
+    );
+  });
+
   it.each([
     ["enum('a','b')", 'enum(a,b)'],
     ["ENUM('a', 'b')", 'ENUM(a, b)'],
@@ -748,6 +911,10 @@ describe('renderErDiagram — erdColumnType', () => {
     ['varchar(255)', 'varchar(255)'],
     ['text[]', 'text[]'],
     ['double precision', 'double precision'],
+    ['readonly [number, number]', '[number, number]'],
+    ["enum('readonly','editable')", 'enum(readonly,editable)'],
+    ["enum('it's readonly mode','edit')", 'enum(its readonly mode,edit)'],
+    ["set('it's readonly mode','edit')", 'set(its readonly mode,edit)'],
   ])('writes the DB type %s as %s in the ERD', (dbType, expected) => {
     expect(toErdDbType(dbType)).toBe(expected);
   });
