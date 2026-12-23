@@ -119,10 +119,14 @@ const JS_DATE_CLASS_NAME = 'Date';
 /**
  * The TypeScript `readonly` modifier, as in `readonly number[]` and
  * `{ readonly lat: number }`. The first alternative matches a quoted string, so
- * the word inside a string literal type (`"readonly" | "editable"`) or a MySQL
- * enum value is skipped.
+ * the word inside a string literal type (`"readonly" | "editable"`) is skipped.
+ * A backslash keeps the next character inside the string, as in
+ * `"say \"readonly mode\""`.
  */
-const READONLY_MODIFIER = /("[^"]*"|'[^']*'|`[^`]*`)|\breadonly\s+/g;
+const READONLY_MODIFIER = /("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)|\breadonly\s+/g;
+
+/** A MySQL or MariaDB enum or set column type, which lists its values: `enum('a','b')`. */
+const VALUE_LIST_DB_TYPE = /^(?:enum|set)\s*\(/i;
 
 /**
  * The bracket pairs that end an array type, as in `number[]` and `number[][]`.
@@ -170,11 +174,21 @@ export function normalizeType(type: string): string {
 
 /**
  * Removes every TypeScript `readonly` modifier from a type. The word says
- * nothing about the column, so it never reaches the document. MikroORM copies a
- * type it does not know into the DB column type, so that side is cleaned too.
+ * nothing about the column, so it never reaches the document.
  */
 function withoutReadonly(type: string): string {
   return type.replace(READONLY_MODIFIER, (_match, quoted?: string) => quoted ?? '');
+}
+
+/**
+ * Removes the `readonly` modifier from a DB column type: MikroORM copies a type
+ * it does not know into the DB column type, modifier included. A MySQL or
+ * MariaDB value list is returned as it is. It never holds a TypeScript type,
+ * and MikroORM writes an apostrophe inside a value unescaped
+ * (`enum('it's on','off')`), so the quotes cannot tell where a value ends.
+ */
+function dbTypeWithoutReadonly(dbType: string): string {
+  return VALUE_LIST_DB_TYPE.test(dbType) ? dbType : withoutReadonly(dbType);
 }
 
 /** The generic type of a type that is not an array, or undefined when it has none. */
@@ -207,7 +221,7 @@ function toGenericType(type: string): string | undefined {
  */
 export function describeColumnType(col: ColumnModel): string {
   const generic = normalizeType(col.type);
-  const dbType = col.dbType === undefined ? undefined : withoutReadonly(col.dbType);
+  const dbType = col.dbType === undefined ? undefined : dbTypeWithoutReadonly(col.dbType);
   if (dbType === undefined || dbType.toLowerCase() === generic.toLowerCase()) {
     return generic;
   }
@@ -216,12 +230,11 @@ export function describeColumnType(col: ColumnModel): string {
 /**
  * Writes a DB column type for the ERD's type slot. MySQL and MariaDB declare
  * an enum or set as `enum('a','b')`; the quotes are dropped so it reads
- * `enum(a,b)`. A TypeScript `readonly` modifier that MikroORM copied into the
- * type is removed. Other types are unchanged.
+ * `enum(a,b)` and its values are kept as they are. In any other type, a
+ * TypeScript `readonly` modifier that MikroORM copied into it is removed.
  */
 export function toErdDbType(dbType: string): string {
-  const type = withoutReadonly(dbType);
-  return /^(?:enum|set)\s*\(/i.test(type) ? type.replace(/'/g, '') : type;
+  return VALUE_LIST_DB_TYPE.test(dbType) ? dbType.replace(/'/g, '') : withoutReadonly(dbType);
 }
 /**
  * Renders a DiagramModel as a Mermaid erDiagram block string.

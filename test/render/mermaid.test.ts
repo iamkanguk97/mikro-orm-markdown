@@ -765,6 +765,15 @@ describe('normalizeType', () => {
     expect(normalizeType(input)).toBe(input);
   });
 
+  // A backslash keeps a quote inside a quoted value: ts-morph stores the
+  // value `say "readonly mode"` as `"say \"readonly mode\""`.
+  it.each([String.raw`"edit" | "say \"readonly mode\""`, String.raw`'edit' | 'it\'s readonly mode'`])(
+    'keeps the quoted value with an escaped quote in %s as declared',
+    (input) => {
+      expect(normalizeType(input)).toBe(input);
+    }
+  );
+
   // PostgreSQL accepts a size inside the brackets. The generic word leaves it out, like a length.
   it.each([
     ['int[3]', 'integer[]'],
@@ -886,6 +895,15 @@ describe('renderErDiagram — erdColumnType', () => {
     );
   });
 
+  // MikroORM writes an apostrophe inside a MySQL enum value unescaped, so the
+  // quotes cannot tell where a value ends. The value list is a DB type, never
+  // a TypeScript type, so it is shown as it is.
+  it('keeps every value of a MySQL enum in the table type', () => {
+    expect(describeColumnType(makeColumn('mode', 'string', "enum('it's readonly mode','edit')"))).toBe(
+      "string (enum('it's readonly mode','edit'))"
+    );
+  });
+
   it.each([
     ["enum('a','b')", 'enum(a,b)'],
     ["ENUM('a', 'b')", 'ENUM(a, b)'],
@@ -895,6 +913,8 @@ describe('renderErDiagram — erdColumnType', () => {
     ['double precision', 'double precision'],
     ['readonly [number, number]', '[number, number]'],
     ["enum('readonly','editable')", 'enum(readonly,editable)'],
+    ["enum('it's readonly mode','edit')", 'enum(its readonly mode,edit)'],
+    ["set('it's readonly mode','edit')", 'set(its readonly mode,edit)'],
   ])('writes the DB type %s as %s in the ERD', (dbType, expected) => {
     expect(toErdDbType(dbType)).toBe(expected);
   });
