@@ -25,22 +25,19 @@ export async function parseMermaidFences(markdown: string): Promise<ParseResult[
   return results;
 }
 
-interface MermaidErEntity {
-  id: string;
-  label: string;
-  alias: string;
-  attributes: Array<{ name: string; type: string }>;
-}
-
-interface MermaidErRelationship {
-  entityA: string;
-  entityB: string;
-  roleA: string;
-}
-
-interface MermaidErDatabase {
-  getEntities(): Map<string, MermaidErEntity>;
-  getRelationships(): MermaidErRelationship[];
+/** The part of Mermaid's ER model that the snapshot reads (`ErModel` in `@mermaid-js/diagram-er`). */
+interface MermaidErModel {
+  entities: Array<{
+    id: string;
+    name: string;
+    alias: string;
+    attributes: Array<{ name: string; type: string }>;
+  }>;
+  relationships: Array<{
+    from: { name: string };
+    to: { name: string };
+    label: string;
+  }>;
 }
 
 export interface MermaidErSnapshot {
@@ -61,38 +58,50 @@ export interface MermaidErSnapshot {
 const MERMAID_NAMED_ENTITIES: Record<string, string> = { amp: '&', gt: '>', lt: '<', quot: '"' };
 
 /**
- * Mermaid keeps an entity code such as `#lt;` or `#35;` as a placeholder in its
- * parsed database and turns it into the character only when drawing. This does
- * the same for the codes the renderer under test writes.
+ * Mermaid keeps an entity code such as `#lt;` or `#35;` in its parsed model as
+ * `&lt;` or `&#35;` and turns it into the character only when drawing. This
+ * does the same for the codes the renderer under test writes, in one pass:
+ * `&amp;lt;` is the text `&lt;`, not `<`.
  */
-function decodeMermaidEntityPlaceholders(text: string): string {
-  return text
-    .replace(/ﬂ°°(\d+)¶ß/g, (_match, code: string) => String.fromCodePoint(Number(code)))
-    .replace(/ﬂ°([a-z]+)¶ß/g, (match, name: string) => MERMAID_NAMED_ENTITIES[name] ?? match);
+function decodeMermaidEntityCodes(text: string): string {
+  return text.replace(/&(?:#(\d+)|([a-z]+));/g, (match, code: string | undefined, name: string | undefined) => {
+    if (code !== undefined) {
+      return String.fromCodePoint(Number(code));
+    }
+    return (name !== undefined ? MERMAID_NAMED_ENTITIES[name] : undefined) ?? match;
+  });
 }
 
-/** Parses an ER diagram and exposes the official Mermaid parser's normalized database state. */
+/** Parses an ER diagram and exposes the official Mermaid parser's normalized model. */
 export async function parseMermaidErSnapshot(source: string): Promise<MermaidErSnapshot> {
-  const result = await parseMermaidDiagram(source);
-  if (result.diagramType !== 'er') {
-    throw new Error(`Expected an ER diagram, received ${result.diagramType}`);
+  const prepared = await mermaid.prepare(source);
+  if (prepared.diagramType !== 'er') {
+    throw new Error(`Expected an ER diagram, received ${prepared.diagramType}`);
   }
 
-  const diagram = await mermaid.mermaidAPI.getDiagramFromText(source);
-  const database = diagram.db as unknown as MermaidErDatabase;
+  const model = prepared.parse.model as MermaidErModel;
+  // A relationship names its two entities; the snapshot points at them by id.
+  const entityIdByName = new Map(model.entities.map((entity) => [entity.name, entity.id]));
+  const entityIdOf = (name: string): string => {
+    const id = entityIdByName.get(name);
+    if (id === undefined) {
+      throw new Error(`Relationship end "${name}" is not an entity of the diagram`);
+    }
+    return id;
+  };
 
   return {
-    entities: [...database.getEntities()].map(([internalName, entity]) => ({
+    entities: model.entities.map((entity) => ({
       id: entity.id,
-      internalName,
-      displayName: entity.alias || entity.label,
+      internalName: entity.name,
+      displayName: entity.alias || entity.name,
       attributes: entity.attributes.map((attribute) => attribute.name),
-      attributeTypes: entity.attributes.map((attribute) => decodeMermaidEntityPlaceholders(attribute.type)),
+      attributeTypes: entity.attributes.map((attribute) => decodeMermaidEntityCodes(attribute.type)),
     })),
-    relationships: database.getRelationships().map((relationship) => ({
-      fromEntityId: relationship.entityA,
-      toEntityId: relationship.entityB,
-      label: relationship.roleA,
+    relationships: model.relationships.map((relationship) => ({
+      fromEntityId: entityIdOf(relationship.from.name),
+      toEntityId: entityIdOf(relationship.to.name),
+      label: relationship.label,
     })),
   };
 }
