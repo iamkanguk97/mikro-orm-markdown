@@ -146,6 +146,59 @@ export function toMermaidAttributeType(value: string): string {
   return `\`${escaped}\``;
 }
 
+/** The first character of a bare erDiagram attribute name, "[*A-Za-z_\u00B5\u00C0-\uFFFF]". */
+const MERMAID_BARE_ATTRIBUTE_NAME_START = /^[A-Za-z_*\u00B5\u00C0-\uFFFF]/;
+/** Every character of a bare erDiagram attribute name, "[A-Za-z0-9\-_\[\]().,*\u00B5\u00C0-\uFFFF]". */
+const MERMAID_BARE_ATTRIBUTE_NAME = /^[A-Za-z0-9_\-\[\]().,*\u00B5\u00C0-\uFFFF]+$/;
+/** A bare name starting with the word pk, fk or uk, which Mermaid reads as a key marker. */
+const MERMAID_ATTRIBUTE_NAME_KEY_PREFIX = /^(?:pk|fk|uk)(?![A-Za-z0-9_])/i;
+/** A name holding two or more asterisks, which Markdown emphasis could pair. */
+const MERMAID_ASTERISK_PAIR = /\*[^*]*\*/;
+/**
+ * What Mermaid reads specially inside a backtick-quoted attribute name: "#", "&"
+ * and "%" (entity codes and %%{...}%% directives), "<" and ">" (HTML tags are
+ * dropped), a backtick (it would close the quote), "*" (Markdown emphasis) and
+ * an underscore that could open or close Markdown emphasis.
+ */
+const MERMAID_BACKTICK_NAME_RESERVED = /[#&<>%`*]|(?<![a-zA-Z0-9])_|_(?![a-zA-Z0-9])/g;
+
+/**
+ * Writes a column name for the attribute name slot of an erDiagram so the
+ * diagram shows the name exactly as the column table does.
+ *
+ * A name made only of characters the slot accepts bare is written bare, so
+ * "user_id", "user-id", "a.b" and non-ASCII names stay as they are. Any other
+ * name is wrapped in backticks, the slot's quoted form, which carries spaces,
+ * "$" and every other character. So is a name that starts with the word "pk",
+ * "fk" or "uk" in any case, which Mermaid would read as a key marker, and one
+ * that Markdown emphasis would alter, such as "_x_" or "*x*".
+ *
+ * Inside backticks Mermaid still reads some text specially when drawing, so it
+ * is written as entity codes: "#", "&" and "%", "<" and ">" around a tag, the
+ * backtick itself, "*" and emphasis underscores.
+ */
+export function toMermaidAttributeName(value: string): string {
+  const normalized = normalizeInlineText(value);
+  if (normalized === '') {
+    return '_';
+  }
+  if (
+    MERMAID_BARE_ATTRIBUTE_NAME_START.test(normalized) &&
+    MERMAID_BARE_ATTRIBUTE_NAME.test(normalized) &&
+    !MERMAID_ATTRIBUTE_NAME_KEY_PREFIX.test(normalized) &&
+    !MERMAID_ASTERISK_PAIR.test(normalized) &&
+    !hasUnderscoreEmphasis(normalized)
+  ) {
+    return normalized;
+  }
+
+  const escaped = normalized.replace(
+    MERMAID_BACKTICK_NAME_RESERVED,
+    (character) => MERMAID_NAMED_ENTITY_CODES[character] ?? `#${character.charCodeAt(0)};`
+  );
+  return `\`${escaped}\``;
+}
+
 export function escapeMermaidQuotedText(value: string): string {
   return normalizeInlineText(value).replace(/#/g, '#35;').replace(/"/g, '#quot;');
 }
