@@ -1,6 +1,11 @@
 import type { ColumnModel, DiagramModel } from '../model/types.js';
 import { DISCRIMINATOR_LABEL, embeddedLabel } from './column-markers.js';
-import { escapeMermaidQuotedText, toMermaidAttributeType, toMermaidIdentifier } from './escape.js';
+import {
+  escapeMermaidQuotedText,
+  toMermaidAttributeName,
+  toMermaidAttributeType,
+  toMermaidIdentifier,
+} from './escape.js';
 
 export const MERMAID_LAYOUTS = ['dagre', 'elk', 'elk.stress'] as const;
 export type MermaidLayout = (typeof MERMAID_LAYOUTS)[number];
@@ -268,11 +273,10 @@ export function renderErDiagram(
   for (const entity of model.entities) {
     const entityIdentifier = entityIdentifiers(entity.className);
     const entityAlias = entityIdentifier === entity.className ? '' : `["${escapeMermaidQuotedText(entity.className)}"]`;
-    const attributeIdentifiers = createMermaidIdentifierRegistry(entity.columns.map((column) => column.fieldName));
 
     lines.push(`  ${entityIdentifier}${entityAlias} {`);
     for (const col of entity.columns) {
-      lines.push(`    ${renderColumnLine(col, attributeIdentifiers(col.fieldName), erdColumnType)}`);
+      lines.push(`    ${renderColumnLine(col, toMermaidAttributeName(col.fieldName), erdColumnType)}`);
     }
     lines.push('  }');
   }
